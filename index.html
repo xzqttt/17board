@@ -208,15 +208,15 @@
           <div class="platform-meta">
             <strong>macOS</strong>
             <span><span lang="en">Native sandboxed app with trackpad pan/pinch, cursor-anchored wheel zoom, Space pan, and full shortcuts.</span><span lang="zh">原生桌面应用，支持触控板双指平移捏合、滚轮定点缩放、Space 抓手与全套快捷键。</span></span>
-            <span class="status-chip"><span lang="en">macOS App Ready</span><span lang="zh">v0.2.0 ZIP 就绪</span></span>
+            <span class="status-chip"><span lang="en">macOS DMG Ready</span><span lang="zh">v0.2.0 DMG 就绪</span></span>
           </div>
         </div>
         <div class="platform-card">
           <div class="platform-badge"><svg viewBox="0 0 24 24"><path d="M3 5l8-1v8H3zM13 3.7L21 2.5V12h-8zM3 13h8v7l-8-1zM13 13h8v8.5l-8-1.2z"/></svg></div>
           <div class="platform-meta">
             <strong>Windows</strong>
-            <span><span lang="en">Keyboard/mouse-first desktop app with marquee select, inline text, right-click menus, and verified x64 release ZIP via GitHub Actions.</span><span lang="zh">键鼠与文本优先桌面应用，支持框选、双击直输、右键菜单与 GitHub Actions 自动构建的 x64 Release 安装包。</span></span>
-            <span class="status-chip"><span lang="en">Windows ZIP Ready</span><span lang="zh">v0.2.0 安装包就绪</span></span>
+            <span><span lang="en">Keyboard/mouse-first desktop app with marquee select, inline text, right-click menus, and verified x64 .exe installer via GitHub Actions.</span><span lang="zh">键鼠与文本优先桌面应用，支持框选、双击直输、右键菜单与 GitHub Actions 自动构建的 x64 .exe 安装程序。</span></span>
+            <span class="status-chip"><span lang="en">Windows EXE Ready</span><span lang="zh">v0.2.0 EXE 安装包就绪</span></span>
           </div>
         </div>
         <div class="platform-card">
@@ -482,27 +482,27 @@
       </article>
 
       <article>
-        <h3><span lang="en">2. macOS Desktop (.zip)</span><span lang="zh">2. macOS 桌面安装包 (.zip)</span></h3>
+        <h3><span lang="en">2. macOS Desktop (.dmg)</span><span lang="zh">2. macOS 桌面安装包 (.dmg)</span></h3>
         <p>macOS · Native Release App <span id="macos-meta"></span></p>
         <div class="dl-actions">
-          <button class="button outline" type="button" id="download-macos" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download macOS App</span><span lang="zh">下载 macOS 安装包</span></button>
+          <button class="button outline" type="button" id="download-macos" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download macOS DMG</span><span lang="zh">下载 macOS DMG</span></button>
         </div>
         <progress id="progress-macos" hidden value="0" max="100"></progress>
         <div id="status-macos" class="dl-status" role="status"></div>
-        <details class="disclosure-box" id="hash-macos" hidden><summary>SHA-256 (macOS ZIP)</summary><code></code></details>
-        <p><span lang="en">Unzip and move <code>17board.app</code> into Applications. Note: unsigned builds may require right-click → Open on first launch.</span><span lang="zh">解压后将 <code>17board.app</code> 拖入「应用程序」；未签名版本如遇 Gatekeeper 提示，首次右键 → 打开即可。</span></p>
+        <details class="disclosure-box" id="hash-macos" hidden><summary>SHA-256 (macOS DMG)</summary><code></code></details>
+        <p><span lang="en">Open the <code>.dmg</code> and drag <code>17board.app</code> into Applications. Signed with Developer ID (not yet notarized—if Gatekeeper prompts, right-click → Open once).</span><span lang="zh">打开 <code>.dmg</code> 后将 <code>17board.app</code> 拖入「应用程序」。已使用 Developer ID 签名（暂未公证，如遇 Gatekeeper 提示首次右键 → 打开即可）。</span></p>
       </article>
 
       <article>
-        <h3><span lang="en">3. Windows Desktop (.zip)</span><span lang="zh">3. Windows 桌面安装包 (.zip)</span></h3>
+        <h3><span lang="en">3. Windows Desktop (.exe)</span><span lang="zh">3. Windows 桌面安装程序 (.exe)</span></h3>
         <p>Windows 10/11 · x64 Release <span id="windows-meta"></span></p>
         <div class="dl-actions">
-          <button class="button outline" type="button" id="download-windows" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download Windows App</span><span lang="zh">下载 Windows 安装包</span></button>
+          <button class="button outline" type="button" id="download-windows" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download Windows Installer (.exe)</span><span lang="zh">下载 Windows 安装包 (.exe)</span></button>
         </div>
         <progress id="progress-windows" hidden value="0" max="100"></progress>
         <div id="status-windows" class="dl-status" role="status"></div>
-        <details class="disclosure-box" id="hash-windows" hidden><summary>SHA-256 (Windows ZIP)</summary><code></code></details>
-        <p><span lang="en">Extract the archive and run <code>board17.exe</code>. Built automatically via GitHub Actions on <code>windows-latest</code>.</span><span lang="zh">解压后运行 <code>board17.exe</code> 即可启动；由 GitHub Actions 在 <code>windows-latest</code> 环境自动构建。</span></p>
+        <details class="disclosure-box" id="hash-windows" hidden><summary>SHA-256 (Windows EXE)</summary><code></code></details>
+        <p><span lang="en">Run <code>17board-v0.2.0-windows-setup.exe</code> to install with Start Menu and optional Desktop shortcuts (no administrator required). Built automatically via GitHub Actions on <code>windows-latest</code>.</span><span lang="zh">运行 <code>17board-v0.2.0-windows-setup.exe</code> 即可完成安装（支持开始菜单与桌面快捷方式，无需管理员权限），由 GitHub Actions 在 <code>windows-latest</code> 自动构建。</span></p>
       </article>
 
       <article>
