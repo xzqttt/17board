@@ -51,3 +51,9 @@ app.*.map.json
 .env.tos
 .env.*
 deploy/__pycache__/
+
+# Sync server artifacts
+server/board17-sync
+server/*.db
+server/*.db-wal
+server/*.db-shm
