@@ -242,6 +242,7 @@ def main() -> int:
     parser.add_argument("--site-only", action="store_true", help="Refresh static site and current manifest.json only.")
     parser.add_argument("--apk", type=Path, help="Path to Android release APK.")
     parser.add_argument("--macos", type=Path, help="Path to macOS release ZIP.")
+    parser.add_argument("--windows", type=Path, help="Optional path to Windows release ZIP.")
     parser.add_argument("--version", dest="version", help="Release version (defaults to pubspec.yaml).")
     parser.add_argument("--vcode", type=int, help="Release version code (defaults to pubspec.yaml).")
     parser.add_argument("--commit", dest="commit", help="Client build git short SHA.")
@@ -315,6 +316,16 @@ def main() -> int:
     macos_path = args.macos.expanduser().resolve() if args.macos else resolve_default_path([
         Path.home() / f"herdr-files/17board-v{version}-macos.zip",
     ], "macOS ZIP")
+    windows_path: Path | None = None
+    if args.windows:
+        cand = args.windows.expanduser().resolve()
+        if not cand.is_file():
+            raise FileNotFoundError(f"Windows ZIP not found: {cand}")
+        windows_path = cand
+    else:
+        default_win = Path.home() / f"herdr-files/17board-v{version}-windows.zip"
+        if default_win.is_file():
+            windows_path = default_win
     if not apk_path.is_file():
         raise FileNotFoundError(f"Android APK not found: {apk_path}")
     if not macos_path.is_file():
@@ -371,6 +382,11 @@ def main() -> int:
 
     android_entry = upload_platform("android", apk_path, f"17board-v{version}-android.apk")
     macos_entry = upload_platform("macos", macos_path, f"17board-v{version}-macos.zip")
+    windows_entry = (
+        upload_platform("windows", windows_path, f"17board-v{version}-windows.zip")
+        if windows_path is not None
+        else None
+    )
 
     notes_zh_path = site_dir / "release-notes.txt"
     notes_en_path = site_dir / "release-notes-en.txt"
@@ -380,6 +396,12 @@ def main() -> int:
     platforms = dict(existing_manifest.get("platforms", {}))
     platforms["android"] = android_entry
     platforms["macos"] = macos_entry
+    if windows_entry is not None:
+        platforms["windows"] = {
+            "status": "ready",
+            "min_os": "Windows 10/11 (x64)",
+            **windows_entry,
+        }
 
     manifest = {
         "name": "17board",
@@ -403,6 +425,8 @@ def main() -> int:
     print(f"  manifest:   {SITE_URL}manifest.json")
     print(f"  android:    {len(android_entry['chunks'])} chunks · {android_entry['bytes']} B · {android_entry['sha256']}")
     print(f"  macos:      {len(macos_entry['chunks'])} chunks · {macos_entry['bytes']} B · {macos_entry['sha256']}")
+    if windows_entry is not None:
+        print(f"  windows:    {len(windows_entry['chunks'])} chunks · {windows_entry['bytes']} B · {windows_entry['sha256']}")
     return 0
 
 

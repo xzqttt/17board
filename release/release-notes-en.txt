@@ -1,3 +1,9 @@
+v0.2.0:
+1. Five-platform adaptive roles inspired by Apple Freeform: iPad/tablets launch handwriting-first, iPhone/Android phones launch view-first with inertia panning and one-tap markup, and macOS/Windows launch keyboard/mouse-first with marquee selection, double-click inline text, and context menus.
+2. Multi-object infinite canvas (Schema v2, v1 compatible): Sticky Notes (7 soft paper colors), Text boxes (single overlaid native TextField), 8 vector Shapes with embedded text, smart anchored Connectors (straight/elbow/curved + caps + labels that follow moved objects), and content-addressed Images (corner radius, border, shadow, aspect reset).
+3. Precision interactions & Scenes navigation: Hold-to-Shape (420ms dwell snaps lines/arrows/circles/rectangles/triangles), smart alignment & equal-spacing guides, 8-point resize & rotation with live degree badge, virtual ruler with 45° snap, group/lock/z-order/nudge, cross-device Scene camera bookmarks, and gallery search/star/sort.
+4. 120Hz performance foundation: IncrementalInkSession O(1) active stroke baking, SpatialHashIndex culling, LRU TextLayoutCache & bounded image decoding (<=2048px), Isolate JSON autosave; adds GitHub Actions Windows Release builds with Android, macOS, and Windows downloads.
+
 v0.1.0:
 1. 120Hz dual-layer rendering & variable-width Bézier ink engine: EMA streamline smoothing, real pressure + inverse velocity dual dynamics, start/end tapers, pencil tilt shading, and deterministic graphite grain.
 2. Focused tools & smart palm rejection: Pen / Marker / Highlighter / Pencil / Eraser (precision vector split + whole stroke) / Lasso (move, 4-corner scale, recolor, duplicate, delete); auto stylus-only mode on first stylus contact and 120ms anti-dot pinch cancellation.

@@ -14,8 +14,10 @@ async function test(browser) {
 
   const androidParts = [Buffer.from('android-first'), Buffer.from('android-second')]
   const macosParts = [Buffer.from('macos-first'), Buffer.from('macos-second')]
+  const windowsParts = [Buffer.from('windows-first'), Buffer.from('windows-second')]
   const androidCombined = Buffer.concat(androidParts)
   const macosCombined = Buffer.concat(macosParts)
+  const windowsCombined = Buffer.concat(windowsParts)
   let androidFailures = 0
   let androidMode = 'broken'
 
@@ -35,14 +37,24 @@ async function test(browser) {
     url: '',
     chunks: macosParts.map((part, i) => ({ path: 'test-macos-part-' + i, bytes: part.length, sha256: digest(part) })),
   }
+  const windowsFixture = {
+    status: 'ready',
+    filename: '17board-test-windows.zip',
+    bytes: windowsCombined.length,
+    mib: Number((windowsCombined.length / 1048576).toFixed(2)),
+    sha256: digest(windowsCombined),
+    url: '',
+    chunks: windowsParts.map((part, i) => ({ path: 'test-windows-part-' + i, bytes: part.length, sha256: digest(part) })),
+  }
   const manifestFixture = {
     ...data,
-    release_notes: 'v0.1.0：\n1. 中文更新说明测试条目。',
-    release_notes_en: 'v0.1.0:\n1. English release notes fixture entry.',
+    release_notes: 'v0.2.0：\n1. 中文更新说明测试条目。',
+    release_notes_en: 'v0.2.0:\n1. English release notes fixture entry.',
     platforms: {
       ...data.platforms,
       android: androidFixture,
       macos: macosFixture,
+      windows: windowsFixture,
     },
   }
 
@@ -59,6 +71,10 @@ async function test(browser) {
     const i = Number(new URL(route.request().url()).pathname.slice(-1))
     return route.fulfill({ body: macosParts[i] })
   })
+  await page.route('**/test-windows-part-*', route => {
+    const i = Number(new URL(route.request().url()).pathname.slice(-1))
+    return route.fulfill({ body: windowsParts[i] })
+  })
 
   await page.goto(base, { waitUntil: 'networkidle' })
   const panels = page.locator('#features details')
@@ -67,11 +83,14 @@ async function test(browser) {
   assert.equal(await page.locator('#release-notes').isVisible(), true)
   assert.equal(await page.locator('#hash-android').isVisible(), true)
   assert.equal(await page.locator('#hash-macos').isVisible(), true)
+  assert.equal(await page.locator('#hash-windows').isVisible(), true)
 
   const androidSha = await page.textContent('#hash-android code')
   assert.equal(androidSha.trim(), androidFixture.sha256)
   const macosSha = await page.textContent('#hash-macos code')
   assert.equal(macosSha.trim(), macosFixture.sha256)
+  const windowsSha = await page.textContent('#hash-windows code')
+  assert.equal(windowsSha.trim(), windowsFixture.sha256)
 
   // Bilingual release notes switch
   assert.match(await page.textContent('#release-notes-body'), /English release notes fixture/)
@@ -143,6 +162,10 @@ async function test(browser) {
   const [macosSaved] = await Promise.all([page.waitForEvent('download'), page.click('#download-macos')])
   assert.equal(digest(readFileSync(await macosSaved.path())), macosFixture.sha256)
   assert.match(await page.textContent('#status-macos'), /SHA-256 verified/)
+
+  const [windowsSaved] = await Promise.all([page.waitForEvent('download'), page.click('#download-windows')])
+  assert.equal(digest(readFileSync(await windowsSaved.path())), windowsFixture.sha256)
+  assert.match(await page.textContent('#status-windows'), /SHA-256 verified/)
 
   // Interactive canvas drawing, preset switch, and undo
   await page.setViewportSize({ width: 1280, height: 860 })
@@ -222,7 +245,7 @@ async function test(browser) {
   assert.equal(await page.getAttribute('html', 'lang'), 'zh')
 
   assert.deepEqual(errors, [])
-  console.log('OK: 16 layouts, theme & lang persistence, 6 groups / 24 bilingual entries, live canvas draw+undo+preset, bilingual release notes, chunked SHA-256 retry+verify (Android & macOS), filters, search, deep link, menu, privacy page, ?lang=zh')
+  console.log('OK: 16 layouts, theme & lang persistence, 6 groups / 24 bilingual entries, live canvas draw+undo+preset, bilingual release notes, chunked SHA-256 retry+verify (Android, macOS & Windows), filters, search, deep link, menu, privacy page, ?lang=zh')
 }
 
 ;(async () => {
