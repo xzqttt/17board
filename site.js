@@ -39,7 +39,14 @@ const downloadControls = {
     progress: $('#progress-macos'),
     status: $('#status-macos'),
     mimeType: 'application/zip',
-    fallbackName: '17board-v0.1.0-macos.zip',
+    fallbackName: '17board-v0.2.0-macos.zip',
+  },
+  windows: {
+    button: $('#download-windows'),
+    progress: $('#progress-windows'),
+    status: $('#status-windows'),
+    mimeType: 'application/zip',
+    fallbackName: '17board-v0.2.0-windows.zip',
   },
 }
 
@@ -49,6 +56,7 @@ let copyTimer = 0
 const platformState = {
   android: { kind: 'empty', pct: 0, speed: '0.0' },
   macos: { kind: 'empty', pct: 0, speed: '0.0' },
+  windows: { kind: 'empty', pct: 0, speed: '0.0' },
 }
 
 function renderCopyButton() {
@@ -107,6 +115,7 @@ function renderPlatformStatus(key) {
 function renderAllStatuses() {
   renderPlatformStatus('android')
   renderPlatformStatus('macos')
+  renderPlatformStatus('windows')
 }
 
 function setDownloadButtonsDisabled(disabled) {
@@ -180,9 +189,21 @@ function applyManifest(data) {
     }
   }
 
+  const windows = data.platforms?.windows
+  if (windows) {
+    const wm = $('#windows-meta')
+    if (wm && windows.mib) wm.textContent = `· ${ver} · ${Number(windows.mib).toFixed(1)} MiB`
+    const hw = $('#hash-windows')
+    if (hw && windows.sha256) {
+      hw.querySelector('code').textContent = windows.sha256
+      hw.hidden = false
+    }
+  }
+
   renderReleaseNotes(data)
   platformState.android = { kind: 'empty', pct: 0, speed: '0.0' }
   platformState.macos = { kind: 'empty', pct: 0, speed: '0.0' }
+  platformState.windows = { kind: 'empty', pct: 0, speed: '0.0' }
   renderAllStatuses()
 }
 
@@ -206,6 +227,7 @@ async function loadRelease() {
   } catch {
     platformState.android = { kind: 'manifest_error', pct: 0, speed: '0.0' }
     platformState.macos = { kind: 'manifest_error', pct: 0, speed: '0.0' }
+    platformState.windows = { kind: 'manifest_error', pct: 0, speed: '0.0' }
     renderAllStatuses()
   } finally {
     setDownloadButtonsDisabled(false)

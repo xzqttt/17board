@@ -1,78 +1,78 @@
 {
   "name": "17board",
-  "version": "0.1.0",
-  "version_code": 1,
-  "release_title": "17board v0.1.0",
-  "commit": "bdf54e6",
-  "updated_at": "2026-12-21 11:02:32 +0800",
-  "release_notes": "v0.1.0：\n1. 120Hz 双层渲染与可变宽贝塞尔笔迹引擎：支持 EMA 平滑、真实压感与逆速度双引擎、起收笔锋、铅笔侧锋倾斜阴影及确定性石墨微纹理。\n2. 精简核心工具与智能防误触：钢笔 / 马克笔 / 荧光笔 / 铅笔 / 橡皮擦（局部矢量切分擦 + 整笔擦）/ 套索（移动、四角缩放、改色、复制、删除）；首次检出手写笔自动开启防误触，单指暂定笔迹 120ms 内双指捏合静默取消防脏点。\n3. 三端自适应极简 UI：毛玻璃悬浮胶囊、书写自动淡出、浅色纸感 / 深色画布自动反色、双指撤销/三指重做、macOS 触控板/滚轮/Space 抓手平移与全套快捷键。\n4. 本地优先与多格式无损导出：原子写入本地 JSON（预留同步字段），支持导出 PNG（2x / ≤4096px）、矢量 SVG、矢量 PDF 及 .17board 跨端文件。",
-  "release_notes_en": "v0.1.0:\n1. 120Hz dual-layer rendering & variable-width Bézier ink engine: EMA streamline smoothing, real pressure + inverse velocity dual dynamics, start/end tapers, pencil tilt shading, and deterministic graphite grain.\n2. Focused tools & smart palm rejection: Pen / Marker / Highlighter / Pencil / Eraser (precision vector split + whole stroke) / Lasso (move, 4-corner scale, recolor, duplicate, delete); auto stylus-only mode on first stylus contact and 120ms anti-dot pinch cancellation.\n3. Adaptive minimalist UI across Mobile, Pad, and PC: frosted floating capsules that auto-fade while drawing, light paper / dark canvas with smart black/white inversion, 2-finger undo / 3-finger redo, macOS trackpad/wheel/Space pan, and full keyboard shortcuts.\n4. Local-first storage & lossless exports: atomic local JSON persistence (sync-ready UUID/timestamp fields), 2x PNG (<=4096px), vector SVG, vector PDF, and .17board cross-device files.",
+  "version": "0.2.0",
+  "version_code": 2,
+  "release_title": "17board v0.2.0",
+  "commit": "5f44af1",
+  "updated_at": "2026-12-21 11:51:37 +0800",
+  "release_notes": "v0.2.0：\n1. 五端角色自适应（对标 Apple Freeform）：iPad/平板默认手写优先、iPhone/安卓手机默认浏览防误触（单指惯性平移+一键进入标注）、macOS/Windows 桌面端默认选择与文本框优先（支持双击直输、Marquee 框选与右键菜单）。\n2. 多对象无限画布（Schema v2，向下兼容 v1）：新增便签（7 色纸感阴影）、文本框（唯一原生 TextField 叠加编辑）、8 种矢量图形（内嵌文字）、智能吸附连线（直线/折线/曲线+端点箭头+标签跟随）、内容寻址图片（圆角/边框/阴影/原比例还原）。\n3. Freeform 灵魂交互与 Scenes 场景导航：Hold-to-Shape 停顿 420ms 自动规整图形、智能对齐参考线与等距吸附、8 点缩放与自由旋转、虚拟直尺（45° 吸附）、组合/锁定/层级/微调、跨端 Scenes 场景书签平滑飞跃与画板库搜索/收藏/排序。\n4. 120Hz 性能引擎底座：IncrementalInkSession O(1) 增量笔迹烘焙、SpatialHashIndex 空间裁剪、LRU TextLayoutCache 与图片缓存（≤2048px 解码）、大文档 Isolate 异步保存；新增 GitHub Actions Windows Release 构建，提供 Android / macOS / Windows 三端安装包。\n\nv0.1.0：\n1. 120Hz 双层渲染与可变宽贝塞尔笔迹引擎：支持 EMA 平滑、真实压感与逆速度双引擎、起收笔锋、铅笔侧锋倾斜阴影及确定性石墨微纹理。\n2. 精简核心工具与智能防误触：钢笔 / 马克笔 / 荧光笔 / 铅笔 / 橡皮擦（局部矢量切分擦 + 整笔擦）/ 套索（移动、四角缩放、改色、复制、删除）；首次检出手写笔自动开启防误触，单指暂定笔迹 120ms 内双指捏合静默取消防脏点。\n3. 三端自适应极简 UI：毛玻璃悬浮胶囊、书写自动淡出、浅色纸感 / 深色画布自动反色、双指撤销/三指重做、macOS 触控板/滚轮/Space 抓手平移与全套快捷键。\n4. 本地优先与多格式无损导出：原子写入本地 JSON（预留同步字段），支持导出 PNG（2x / ≤4096px）、矢量 SVG、矢量 PDF 及 .17board 跨端文件。",
+  "release_notes_en": "v0.2.0:\n1. Five-platform adaptive roles inspired by Apple Freeform: iPad/tablets launch handwriting-first, iPhone/Android phones launch view-first with inertia panning and one-tap markup, and macOS/Windows launch keyboard/mouse-first with marquee selection, double-click inline text, and context menus.\n2. Multi-object infinite canvas (Schema v2, v1 compatible): Sticky Notes (7 soft paper colors), Text boxes (single overlaid native TextField), 8 vector Shapes with embedded text, smart anchored Connectors (straight/elbow/curved + caps + labels that follow moved objects), and content-addressed Images (corner radius, border, shadow, aspect reset).\n3. Precision interactions & Scenes navigation: Hold-to-Shape (420ms dwell snaps lines/arrows/circles/rectangles/triangles), smart alignment & equal-spacing guides, 8-point resize & rotation with live degree badge, virtual ruler with 45° snap, group/lock/z-order/nudge, cross-device Scene camera bookmarks, and gallery search/star/sort.\n4. 120Hz performance foundation: IncrementalInkSession O(1) active stroke baking, SpatialHashIndex culling, LRU TextLayoutCache & bounded image decoding (<=2048px), Isolate JSON autosave; adds GitHub Actions Windows Release builds with Android, macOS, and Windows downloads.\n\nv0.1.0:\n1. 120Hz dual-layer rendering & variable-width Bézier ink engine: EMA streamline smoothing, real pressure + inverse velocity dual dynamics, start/end tapers, pencil tilt shading, and deterministic graphite grain.\n2. Focused tools & smart palm rejection: Pen / Marker / Highlighter / Pencil / Eraser (precision vector split + whole stroke) / Lasso (move, 4-corner scale, recolor, duplicate, delete); auto stylus-only mode on first stylus contact and 120ms anti-dot pinch cancellation.\n3. Adaptive minimalist UI across Mobile, Pad, and PC: frosted floating capsules that auto-fade while drawing, light paper / dark canvas with smart black/white inversion, 2-finger undo / 3-finger redo, macOS trackpad/wheel/Space pan, and full keyboard shortcuts.\n4. Local-first storage & lossless exports: atomic local JSON persistence (sync-ready UUID/timestamp fields), 2x PNG (<=4096px), vector SVG, vector PDF, and .17board cross-device files.",
   "platforms": {
     "android": {
-      "filename": "17board-v0.1.0-android.apk",
-      "bytes": 50484806,
-      "mib": 48.15,
-      "sha256": "631da43f30d587e7f3ecdd407cd160d705d1b44bc602a7fbdc7b87f76da9e057",
-      "url": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/download/v0.1.0/17board-v0.1.0-android.apk.bin",
+      "filename": "17board-v0.2.0-android.apk",
+      "bytes": 52356418,
+      "mib": 49.93,
+      "sha256": "e0d38ff29a013f26788e6d12763e75986c0e72d64e792d42d44de2c9f7a430da",
+      "url": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/download/v0.2.0/17board-v0.2.0-android.apk.bin",
       "chunks": [
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-00.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-00.bin",
           "bytes": 8388608,
-          "sha256": "45ef598711e3c4ce6e5ac0513af0a1857782a3a0c275cb5b8966ecd25bdfb9e5"
+          "sha256": "3aae01d6dce475c4e0cdd6399247a54c3988a9329502599c86ef02d44844c035"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-01.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-01.bin",
           "bytes": 8388608,
-          "sha256": "9fa0c1d94be5cfd188bbc2c5515d03859e3b5d3fb10c610a3f149e1aa5b7e3f8"
+          "sha256": "3c51fd51211fe1660d47d6c19d57decc7d07b92f6a04fd2ef2217e6a662dd8df"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-02.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-02.bin",
           "bytes": 8388608,
-          "sha256": "1ee4a6681dcc2148b3626322f75ce99c327b113baa7a92d2411b853bb24cf112"
+          "sha256": "af120c5ff1c5a823cae1e4f50ff1d052490a31dec012358072edd2583c7ca2d5"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-03.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-03.bin",
           "bytes": 8388608,
-          "sha256": "4f31cc4cd7363ff42934cc31b85b6d0c318d0b1512007326a5be5fb27a87f7b4"
+          "sha256": "ff91ea4450137c4b79e54be9509274f4454b830a85e4ab68d4213297189d409b"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-04.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-04.bin",
           "bytes": 8388608,
-          "sha256": "23290d599a6b5822d8dfd0a758ef1472a1af7b9740d02e33fc9d56153c2abe6a"
+          "sha256": "611ec48506452250c1a0e4b704ac37a0c2f7d3cdc065c717d490dc1f23b2929c"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-05.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-05.bin",
           "bytes": 8388608,
-          "sha256": "0b8600cac27b711ae8f820c55e1ebbec84106cc57f615ea47ea2d26ddd4f97c9"
+          "sha256": "e2d4868d1c7d29afb1fb238a2ffd980b97589473fdd875a624dd8aafc81f9375"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/android/part-06.bin",
-          "bytes": 153158,
-          "sha256": "ed39328561d0366dabe0811ecd0f9f4d353e831c7cb93935dd2dec8773845a1e"
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/android/part-06.bin",
+          "bytes": 2024770,
+          "sha256": "ef3b34d792efc413680938bba9f897e5e2e2cb817adeec9c65fc7774ebc7451c"
         }
       ]
     },
     "macos": {
-      "filename": "17board-v0.1.0-macos.zip",
-      "bytes": 17943966,
-      "mib": 17.11,
-      "sha256": "8889a7e41c80b121e0e8ac23f3cc77d635b6831d417321b73ac6fd2f0d256d01",
-      "url": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/download/v0.1.0/17board-v0.1.0-macos.zip.bin",
+      "filename": "17board-v0.2.0-macos.zip",
+      "bytes": 18418444,
+      "mib": 17.57,
+      "sha256": "98d965ddf2949a0765bf7db44cd71089513bc6fcbc65e742a19d4e4bd9281f0c",
+      "url": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/download/v0.2.0/17board-v0.2.0-macos.zip.bin",
       "chunks": [
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/macos/part-00.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/macos/part-00.bin",
           "bytes": 8388608,
-          "sha256": "d9d005424463bec880a4179530b9cd67143554b5f6f9d13391ff6bf9f5a236af"
+          "sha256": "453f86cfae0314fe456c96d4260291af682e1769f87288bd420bc015f9d11520"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/macos/part-01.bin",
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/macos/part-01.bin",
           "bytes": 8388608,
-          "sha256": "ff45ac56fb56c1ce6acc33dbaec6fb0dcc6333ac9c62c6e8ef4f2bd02f3a3498"
+          "sha256": "4b65e14f36c84cafd147313423227abdd571546a6ec043ce01cca02db280aba9"
         },
         {
-          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.1.0/b1/macos/part-02.bin",
-          "bytes": 1166750,
-          "sha256": "5a8ba9c1e937b08a10ef4f7efa11954851dc792ab59840b15dc32da2f4a6a40a"
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/macos/part-02.bin",
+          "bytes": 1641228,
+          "sha256": "fbfe922f77d2011a65ec34fd3ca6ebda05ce894d0c6c40a1ae661160e96a3e33"
         }
       ]
     },
@@ -83,9 +83,25 @@
       "note": "Build and sign locally with Xcode or flutter run --release."
     },
     "windows": {
-      "status": "scaffold-ready",
-      "min_os": "Windows 10/11",
-      "note": "Run flutter build windows --release on a Windows host."
+      "status": "ready",
+      "min_os": "Windows 10/11 (x64)",
+      "filename": "17board-v0.2.0-windows.zip",
+      "bytes": 12490991,
+      "mib": 11.91,
+      "sha256": "12dcaacabc3d043913fda173e49f2553d55089c17e9306df671d79febdaf43b8",
+      "url": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/download/v0.2.0/17board-v0.2.0-windows.zip.bin",
+      "chunks": [
+        {
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/windows/part-00.bin",
+          "bytes": 8388608,
+          "sha256": "3e9e5f69ff50e4d9e7eae128766c41a03ccaabd2eb8b8f164534a26eb7dd3f72"
+        },
+        {
+          "path": "https://ark-auto-2102112654-cn-beijing-default.tos-cn-beijing.volces.com/17board/releases/v0.2.0/b2/windows/part-01.bin",
+          "bytes": 4102383,
+          "sha256": "210de0b90f3692bf3aa09b3726f88d8cec9f3a633d826d8c13cfd58979455059"
+        }
+      ]
     }
   }
 }
