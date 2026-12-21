@@ -45,7 +45,7 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 
 APP_STAGE="$STAGE_DIR/17board.app"
 ditto "$APP_SRC" "$APP_STAGE"
-xattr -cr "$APP_STAGE"
+/usr/bin/xattr -cr "$APP_STAGE"
 
 DEFAULT_ID="Developer ID Application: ZhiQuan Xia (4W9A5LZEYC)"
 if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
