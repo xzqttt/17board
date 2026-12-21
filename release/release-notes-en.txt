@@ -1,3 +1,8 @@
+v0.3.0:
+1. Optional five-platform real-time cloud sync (still 100% local-first by default): powered by a Go + SQLite WAL + WebSocket relay with Volcengine TOS content-addressed image deduplication (CAS). Tap the cloud button to create a space and link iPad, iPhone, Android, macOS, and Windows with a 6-digit pairing code.
+2. Conflict-free merge & offline queue: element-level LWW + tombstone merging across strokes, objects, scenes, and undo/redo tombstones while keeping each device's viewport independent. Offline edits queue locally and hot-merge on reconnect without interrupting active drawing or inline typing.
+3. Hardening & notarized distribution: adds macOS sandbox network client and Android internet permissions, Go sync server CI checks, and Apple-notarized & stapled macOS DMG builds.
+
 v0.2.0:
 1. Five-platform adaptive roles inspired by Apple Freeform: iPad/tablets launch handwriting-first, iPhone/Android phones launch view-first with inertia panning and one-tap markup, and macOS/Windows launch keyboard/mouse-first with marquee selection, double-click inline text, and context menus.
 2. Multi-object infinite canvas (Schema v2, v1 compatible): Sticky Notes (7 soft paper colors), Text boxes (single overlaid native TextField), 8 vector Shapes with embedded text, smart anchored Connectors (straight/elbow/curved + caps + labels that follow moved objects), and content-addressed Images (corner radius, border, shadow, aspect reset).

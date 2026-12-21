@@ -32,21 +32,21 @@ const downloadControls = {
     progress: $('#progress-android'),
     status: $('#status-android'),
     mimeType: 'application/vnd.android.package-archive',
-    fallbackName: '17board-v0.1.0-android.apk',
+    fallbackName: '17board-v0.3.0-android.apk',
   },
   macos: {
     button: $('#download-macos'),
     progress: $('#progress-macos'),
     status: $('#status-macos'),
     mimeType: 'application/x-apple-diskimage',
-    fallbackName: '17board-v0.2.0-macos.dmg',
+    fallbackName: '17board-v0.3.0-macos.dmg',
   },
   windows: {
     button: $('#download-windows'),
     progress: $('#progress-windows'),
     status: $('#status-windows'),
     mimeType: 'application/octet-stream',
-    fallbackName: '17board-v0.2.0-windows-setup.exe',
+    fallbackName: '17board-v0.3.0-windows-setup.exe',
   },
 }
 

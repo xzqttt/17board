@@ -1,21 +1,14 @@
 # 17board
 
-极简跨端手写白板（Flutter 120Hz），对标 Apple Freeform 核心手写体验：无冗余文档控件、95%+ 纯画布占比、零延迟落笔、压感/速度/倾斜动态笔锋、智能防误触、无限画布与多格式导出。
+极简跨端 120Hz 手写白板（Flutter），对标 Apple Freeform 核心手写与多对象协作体验，覆盖 **iPad / iPhone / Android / macOS / Windows** 五端，支持可选的 **6 位配对码实时云同步**（默认 100% 本地优先，零强制账号）。
 
-## 特性
+## v0.3.0 核心特性
 
-- **120Hz 双层渲染**：静态笔迹层（视口裁剪 + 不可变轮廓缓存）与活跃笔迹层（独立 `ValueNotifier`）完全分离，书写过程中零 Widget 重建。
-- **Freeform 级笔迹引擎**（`lib/engine/ink_engine.dart`）：
-  - EMA 平滑（Streamline）、真实压感与逆速度双引擎、起收笔锋（Taper）
-  - 铅笔侧锋倾斜阴影 + 确定性石墨微纹理
-  - 二次中点贝塞尔封闭轮廓，屏幕、SVG、PDF 几何一致
-- **工具体系**：钢笔 / 马克笔 / 荧光笔 / 铅笔 / 橡皮擦（局部矢量切分擦 + 整笔擦） / 套索选择（移动、四角缩放、改色、复制、删除）
-- **智能防误触**：
-  - 首次检测到手写笔自动开启手写笔防误触模式（单指平移、双指缩放、掌触过滤），可随时在右上角一键切换
-  - 手指书写模式下，双指落点 120ms 内静默取消暂定笔迹并平滑转入缩放/平移，避免脏点
-  - 手写笔倒置或侧键临时自动切换橡皮擦
-- **自适应极简 UI**：毛玻璃悬浮胶囊、书写时自动淡出、Mobile 折叠色板 / Pad & PC 展开色板与缩放步进器、浅色纸感 / 深色画布自动反色。
-- **本地优先 + 无损导出**：原子化本地 JSON 持久化，支持导出 PNG（2x / ≤4096px 防 OOM）、矢量 SVG、矢量 PDF、以及 `.17board` 跨端无损文件导入/导出。
+- **五端角色自适应**：iPad/平板默认手写优先；iPhone/Android 手机默认单指惯性浏览防误触 + 一键进入标注；macOS/Windows 默认选择与文本框优先（支持双击直输、Marquee 框选与右键菜单）。
+- **120Hz 笔迹与性能底座**：`IncrementalInkSession` O(1) 增量烘焙、`SpatialHashIndex` 空间裁剪、LRU `TextLayoutCache` 与图片缓存（≤2048px）、大文档 `Isolate.run` 异步保存；支持 EMA 平滑、压感/逆速度双引擎、起收笔锋与铅笔侧锋颗粒。
+- **Freeform 多对象与精密交互**：便签（7 色纸感）、文本框（唯一原生 `TextField` 叠加编辑）、8 种矢量图形（内嵌文字）、智能吸附连线、内容寻址去重图片、Hold-to-Shape（420ms 自动规整）、对齐/等距参考线、8 点缩放与自由旋转、虚拟直尺（45° 吸附）、跨端 `Scenes` 场景书签平滑飞跃。
+- **五端实时云同步（可选）**：Go + SQLite WAL 轻量同步服务（`server/`）+ WebSocket 实时推送 + 火山 TOS 图片 CAS 去重；元素级 LWW + 墓碑无冲突合并（跨端隔离视口，保留离线待推队列），6 位配对码 10 分钟内可接入多台设备，断开仅清除凭据并完整保留本地白板。
+- **安全与分发**：原子化本地 JSON 持久化、无损导出 PNG（2x / ≤4096px）/ 矢量 SVG / 矢量 PDF / `.17board`；macOS `.dmg` 已通过 Apple Developer ID 签名、公证与离线装订；Windows 提供 Inno Setup `.exe` 安装程序。
 
 ## 交互与快捷键
 
@@ -23,34 +16,36 @@
 | --- | --- |
 | 触摸屏 | 双指轻点撤销、三指轻点重做、双指捏合缩放平移 |
 | 触控板 (macOS) | 双指滚动平移、双指捏合绕光标缩放 |
-| 鼠标 | 滚轮定点缩放、按住 `Space` / 右键 / 中键拖动平移 |
-| 工具切换 | `1` 钢笔、`2` 马克笔、`3` 荧光笔、`4` 铅笔、`E` 橡皮、`L` 套索 |
-| 编辑视图 | `Cmd/Ctrl+Z` 撤销、`Cmd/Ctrl+Shift+Z` 重做、`Cmd/Ctrl+0` 适应内容、`Cmd/Ctrl+=/-` 缩放、`Delete`/`Backspace` 删除选中、`Esc` 取消选中 |
+| 鼠标 | 滚轮定点缩放、按住 `Space` / 右键 / 中键拖动平移、右键菜单 |
+| 工具切换 | `1` 钢笔、`2` 马克笔、`3` 荧光笔、`4` 铅笔、`E` 橡皮、`L` 套索、`V` 选择、`H` 抓手、`N` 便签、`T` 文本、`S` 图形、`C` 连线、`R` 直尺、`P` 笔盒 |
+| 编辑视图 | `Cmd/Ctrl+Z` 撤销、`Cmd/Ctrl+Shift+Z` 重做、`Cmd/Ctrl+A/C/D/V` 全选/复制/副本/粘贴、`Cmd/Ctrl+G` 组合、`Cmd/Ctrl+0` 适应内容、`PageUp/PageDown` 切换场景 |
 
 ## 目录结构
 
 ```text
 lib/
-  models/     # Stroke / Board / CanvasAction 数据模型
-  engine/     # InkEngine / ViewportController / HitTest / BoardController
-  storage/    # BoardRepository (原子读写) / BoardExporter (PNG/SVG/PDF/.17board)
-  ui/         # theme / canvas / toolbar / screens
-test/         # 引擎、擦除/套索、控制器、存储导出、Widget 交互回归测试
+  models/     # Schema v2 数据模型（Stroke / BoardItem / BoardScene / DeviceRole）
+  engine/     # InkEngine / SpatialHashIndex / AlignmentEngine / ShapeRecognizer / BoardController
+  storage/    # BoardRepository / BoardMerger / HttpBoardSyncBackend / SyncCoordinator / Exporter
+  ui/         # theme / canvas / toolbar（含 sync_dialog）/ screens
+server/       # Go + SQLite WAL + WebSocket + 火山 TOS CAS 同步服务端
+test/         # 引擎、擦除/套索、五端 UI、性能基准、同步合并与端到端联调测试
+deploy/       # macOS 公证 DMG 打包与 TOS/GitHub Pages 发布脚本
 ```
 
-## 开发与构建
+## 开发与验证
 
 ```bash
+# Go 同步服务端测试
+cd server && go vet ./... && CGO_ENABLED=0 go test ./...
+
+# Flutter 检查与测试
 flutter pub get
 flutter analyze
 flutter test
 
-# macOS / Android / iOS 构建
-flutter build macos --release
+# 构建各端包
+./deploy/package_macos_dmg.sh --notarize
 flutter build apk --release
-flutter build ios --release --no-codesign
-
-# 直连已连接 iPhone / iPad 安装运行
-flutter devices
-flutter run --release -d <device_id>
+flutter build ios --release
 ```
