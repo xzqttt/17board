@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">17board</title>
+  <desc id="desc">Minimal rounded square icon with a sweeping variable-width handwriting stroke and crisp nib spark.</desc>
+  <defs>
+    <linearGradient id="paperBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A84FF"/>
+      <stop offset="0.58" stop-color="#0066E0"/>
+      <stop offset="1" stop-color="#1C2A4A"/>
+    </linearGradient>
+    <linearGradient id="inkGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCEBFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="212" fill="url(#paperBlue)"/>
+  <!-- Subtle dot-grid reference marks -->
+  <g fill="rgba(255,255,255,0.18)">
+    <circle cx="256" cy="256" r="14"/>
+    <circle cx="512" cy="256" r="14"/>
+    <circle cx="768" cy="256" r="14"/>
+    <circle cx="256" cy="512" r="14"/>
+    <circle cx="768" cy="512" r="14"/>
+    <circle cx="256" cy="768" r="14"/>
+    <circle cx="512" cy="768" r="14"/>
+    <circle cx="768" cy="768" r="14"/>
+  </g>
+  <!-- Sweeping calligraphic stroke -->
+  <path d="M236 690 C320 420, 480 280, 628 338 C736 380, 620 564, 496 606 C418 632, 466 720, 622 706 C704 698, 766 664, 796 632"
+        fill="none" stroke="url(#inkGlow)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Nib tip diamond -->
+  <path d="M776 266 L838 328 L758 408 L696 346 Z" fill="#FFFFFF" opacity="0.95"/>
+  <circle cx="722" cy="382" r="18" fill="#0A84FF"/>
+</svg>

@@ -1,0 +1,36 @@
+{
+  "name": "17board",
+  "version": "0.1.0",
+  "version_code": 1,
+  "release_title": "17board v0.1.0",
+  "commit": "bdf54e6",
+  "updated_at": "2026-12-21 09:37:59 +0800",
+  "release_notes": "v0.1.0：\n1. 120Hz 双层渲染与可变宽贝塞尔笔迹引擎：支持 EMA 平滑、真实压感与逆速度双引擎、起收笔锋、铅笔侧锋倾斜阴影及确定性石墨微纹理。\n2. 精简核心工具与智能防误触：钢笔 / 马克笔 / 荧光笔 / 铅笔 / 橡皮擦（局部矢量切分擦 + 整笔擦）/ 套索（移动、四角缩放、改色、复制、删除）；首次检出手写笔自动开启防误触，单指暂定笔迹 120ms 内双指捏合静默取消防脏点。\n3. 三端自适应极简 UI：毛玻璃悬浮胶囊、书写自动淡出、浅色纸感 / 深色画布自动反色、双指撤销/三指重做、macOS 触控板/滚轮/Space 抓手平移与全套快捷键。\n4. 本地优先与多格式无损导出：原子写入本地 JSON（预留同步字段），支持导出 PNG（2x / ≤4096px）、矢量 SVG、矢量 PDF 及 .17board 跨端文件。",
+  "platforms": {
+    "android": {
+      "filename": "17board-v0.1.0-android.apk",
+      "bytes": 50484806,
+      "mib": 48.15,
+      "sha256": "631da43f30d587e7f3ecdd407cd160d705d1b44bc602a7fbdc7b87f76da9e057",
+      "url": ""
+    },
+    "macos": {
+      "filename": "17board-v0.1.0-macos.zip",
+      "bytes": 17943966,
+      "mib": 17.11,
+      "sha256": "8889a7e41c80b121e0e8ac23f3cc77d635b6831d417321b73ac6fd2f0d256d01",
+      "url": ""
+    },
+    "ios": {
+      "status": "source-verified",
+      "build_result": "Runner.app (17.0 MB, --no-codesign)",
+      "min_os": "iOS / iPadOS 15.0+",
+      "note": "Build and sign locally with Xcode or flutter run --release."
+    },
+    "windows": {
+      "status": "scaffold-ready",
+      "min_os": "Windows 10/11",
+      "note": "Run flutter build windows --release on a Windows host."
+    }
+  }
+}
