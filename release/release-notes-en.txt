@@ -1,0 +1,5 @@
+v0.1.0:
+1. 120Hz dual-layer rendering & variable-width Bézier ink engine: EMA streamline smoothing, real pressure + inverse velocity dual dynamics, start/end tapers, pencil tilt shading, and deterministic graphite grain.
+2. Focused tools & smart palm rejection: Pen / Marker / Highlighter / Pencil / Eraser (precision vector split + whole stroke) / Lasso (move, 4-corner scale, recolor, duplicate, delete); auto stylus-only mode on first stylus contact and 120ms anti-dot pinch cancellation.
+3. Adaptive minimalist UI across Mobile, Pad, and PC: frosted floating capsules that auto-fade while drawing, light paper / dark canvas with smart black/white inversion, 2-finger undo / 3-finger redo, macOS trackpad/wheel/Space pan, and full keyboard shortcuts.
+4. Local-first storage & lossless exports: atomic local JSON persistence (sync-ready UUID/timestamp fields), 2x PNG (<=4096px), vector SVG, vector PDF, and .17board cross-device files.

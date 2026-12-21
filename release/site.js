@@ -26,14 +26,30 @@ if (menu && links) {
 
 // ---- Manifest & Download Controls ----
 const copyBtn = $('#copy')
-const statusLine = $('#status')
-const downloadAndroid = $('#download-android')
-const downloadMacos = $('#download-macos')
+const downloadControls = {
+  android: {
+    button: $('#download-android'),
+    progress: $('#progress-android'),
+    status: $('#status-android'),
+    mimeType: 'application/vnd.android.package-archive',
+    fallbackName: '17board-v0.1.0-android.apk',
+  },
+  macos: {
+    button: $('#download-macos'),
+    progress: $('#progress-macos'),
+    status: $('#status-macos'),
+    mimeType: 'application/zip',
+    fallbackName: '17board-v0.1.0-macos.zip',
+  },
+}
 
 let manifestData = null
 let copyState = 'idle'
 let copyTimer = 0
-let statusState = { kind: 'empty', name: '' }
+const platformState = {
+  android: { kind: 'empty', pct: 0, speed: '0.0' },
+  macos: { kind: 'empty', pct: 0, speed: '0.0' },
+}
 
 function renderCopyButton() {
   if (!copyBtn) return
@@ -42,30 +58,72 @@ function renderCopyButton() {
   else copyBtn.textContent = localize('Copy', '复制')
 }
 
-function renderStatus() {
-  if (!statusLine) return
-  switch (statusState.kind) {
-    case 'local_hint':
-      statusLine.textContent = localize(
-        `Local build ready (${statusState.name}). Open it from ~/herdr-files/ or host a release URL in manifest.json.`,
-        `本机体验包已就绪（${statusState.name}）。可在 ~/herdr-files/ 直接安装，或上传后填入 manifest.json 链接。`
+function renderPlatformStatus(key) {
+  const el = downloadControls[key]?.status
+  if (!el) return
+  const st = platformState[key]
+  switch (st.kind) {
+    case 'manifest_error':
+      el.textContent = localize(
+        'Release unavailable. Tap to retry.',
+        '暂时无法获取版本信息，请点击重试。'
       )
       break
-    case 'manifest_error':
-      statusLine.textContent = localize(
-        'Manifest unavailable. Local packages remain under ~/herdr-files/.',
-        '暂无法读取发布清单，本机体验包位于 ~/herdr-files/。'
+    case 'no_crypto':
+      el.textContent = localize(
+        'Use HTTPS to verify this download.',
+        '请通过 HTTPS 打开官网以完成校验下载。'
+      )
+      break
+    case 'downloading':
+      el.textContent = localize('Downloading…', '正在下载…')
+      break
+    case 'progress':
+      el.textContent = `${st.pct}% · ${st.speed} MiB/s`
+      break
+    case 'verified':
+      el.textContent = localize(
+        'SHA-256 verified. Check your browser downloads.',
+        'SHA-256 校验通过，请查看浏览器下载记录。'
+      )
+      break
+    case 'download_error':
+      el.textContent = localize(
+        'Download or verification failed. Tap to retry.',
+        '下载或校验失败，请点击重试。'
+      )
+      break
+    case 'direct_started':
+      el.textContent = localize(
+        'Download started. Verify SHA-256 below after saving.',
+        '已开始下载，保存后可核对下方 SHA-256。'
       )
       break
     default:
-      statusLine.textContent = ''
+      el.textContent = ''
   }
 }
 
-function renderReleaseNotes(raw) {
+function renderAllStatuses() {
+  renderPlatformStatus('android')
+  renderPlatformStatus('macos')
+}
+
+function setDownloadButtonsDisabled(disabled) {
+  for (const ctrl of Object.values(downloadControls)) {
+    if (ctrl.button) ctrl.button.disabled = disabled
+  }
+}
+
+function renderReleaseNotes(data) {
   const box = $('#release-notes')
   const body = $('#release-notes-body')
-  if (!box || !body || typeof raw !== 'string' || !raw.trim()) return
+  if (!box || !body || !data) return
+
+  const raw = language === 'en' && data.release_notes_en
+    ? data.release_notes_en
+    : data.release_notes
+  if (typeof raw !== 'string' || !raw.trim()) return
 
   const blocks = raw.trim().split(/\n\s*\n(?=v\d+\.\d+\.\d+[：:])/).slice(0, 2)
   if (!blocks.length) return
@@ -104,8 +162,6 @@ function applyManifest(data) {
   if (android) {
     const am = $('#android-meta')
     if (am) am.textContent = `· ${ver} (${data.version_code || 1}) · ${Number(android.mib || 0).toFixed(1)} MiB`
-    const ap = $('#android-path')
-    if (ap && android.filename) ap.textContent = `~/herdr-files/${android.filename}`
     const ha = $('#hash-android')
     if (ha && android.sha256) {
       ha.querySelector('code').textContent = android.sha256
@@ -117,8 +173,6 @@ function applyManifest(data) {
   if (macos) {
     const mm = $('#macos-meta')
     if (mm) mm.textContent = `· ${ver} · ${Number(macos.mib || 0).toFixed(1)} MiB`
-    const mp = $('#macos-path')
-    if (mp && macos.filename) mp.textContent = `~/herdr-files/${macos.filename}`
     const hm = $('#hash-macos')
     if (hm && macos.sha256) {
       hm.querySelector('code').textContent = macos.sha256
@@ -126,47 +180,146 @@ function applyManifest(data) {
     }
   }
 
-  renderReleaseNotes(data.release_notes)
+  renderReleaseNotes(data)
+  platformState.android = { kind: 'empty', pct: 0, speed: '0.0' }
+  platformState.macos = { kind: 'empty', pct: 0, speed: '0.0' }
+  renderAllStatuses()
+}
+
+async function fetchFile(url, options = {}) {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(45000) })
+  if (!response.ok) throw new Error('HTTP ' + response.status)
+  return response
 }
 
 async function loadRelease() {
-  if (window.__BOARD17_MANIFEST__) {
-    applyManifest(window.__BOARD17_MANIFEST__)
-    return
-  }
+  setDownloadButtonsDisabled(true)
   try {
+    if (window.__BOARD17_MANIFEST__) {
+      applyManifest(window.__BOARD17_MANIFEST__)
+      return
+    }
     const resp = await fetch('manifest.json', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
     if (!resp.ok) throw new Error('HTTP ' + resp.status)
     const data = await resp.json()
     applyManifest(data)
   } catch {
-    statusState = { kind: 'manifest_error', name: '' }
-    renderStatus()
+    platformState.android = { kind: 'manifest_error', pct: 0, speed: '0.0' }
+    platformState.macos = { kind: 'manifest_error', pct: 0, speed: '0.0' }
+    renderAllStatuses()
+  } finally {
+    setDownloadButtonsDisabled(false)
   }
 }
 
-function handlePlatformDownload(platformKey, fallbackName) {
-  const item = manifestData?.platforms?.[platformKey]
-  const url = item?.url
+async function matches(buffer, expected) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('') === expected
+}
+
+async function getPart(chunk) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const url = new URL(chunk.path, location.href)
+      url.searchParams.set('v', chunk.sha256.slice(0, 12))
+      const response = await fetchFile(url, { cache: attempt ? 'reload' : 'force-cache' })
+      const buffer = await response.arrayBuffer()
+      if (buffer.byteLength !== chunk.bytes || !await matches(buffer, chunk.sha256)) throw new Error('SHA-256')
+      return buffer
+    } catch (error) {
+      if (attempt === 2) throw error
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)))
+    }
+  }
+}
+
+async function downloadPlatform(key, mimeType, fallbackName) {
+  const ctrl = downloadControls[key]
+  if (!ctrl || !ctrl.button) return
+  if (!manifestData) await loadRelease()
+  if (!manifestData) return
+
+  const item = manifestData.platforms?.[key]
   const name = item?.filename || fallbackName
-  if (url && /^https:\/\//.test(url)) {
+  if (item?.chunks?.length && item.bytes && item.sha256) {
+    if (!crypto.subtle) {
+      platformState[key] = { kind: 'no_crypto', pct: 0, speed: '0.0' }
+      renderPlatformStatus(key)
+      return
+    }
+    ctrl.button.disabled = true
+    if (ctrl.progress) {
+      ctrl.progress.hidden = false
+      ctrl.progress.value = 0
+    }
+    platformState[key] = { kind: 'downloading', pct: 0, speed: '0.0' }
+    renderPlatformStatus(key)
+
+    let cursor = 0
+    let loaded = 0
+    let stopped = false
+    const parts = new Array(item.chunks.length)
+    const start = performance.now()
+
+    async function worker() {
+      while (!stopped && cursor < parts.length) {
+        const i = cursor++
+        const buffer = await getPart(item.chunks[i])
+        if (stopped) return
+        parts[i] = buffer
+        loaded += buffer.byteLength
+        const pct = loaded * 100 / item.bytes
+        if (ctrl.progress) ctrl.progress.value = pct
+        const speed = (loaded / 1048576 / Math.max(0.1, (performance.now() - start) / 1000)).toFixed(1)
+        platformState[key] = { kind: 'progress', pct: Math.round(pct), speed }
+        renderPlatformStatus(key)
+      }
+    }
+
+    try {
+      await Promise.all(Array.from({ length: Math.min(6, parts.length) }, worker))
+      const file = new Blob(parts, { type: mimeType })
+      if (file.size !== item.bytes || !await matches(await file.arrayBuffer(), item.sha256)) throw new Error('SHA-256')
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = name
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+      platformState[key] = { kind: 'verified', pct: 100, speed: '0.0' }
+      renderPlatformStatus(key)
+    } catch {
+      stopped = true
+      platformState[key] = { kind: 'download_error', pct: 0, speed: '0.0' }
+      renderPlatformStatus(key)
+    } finally {
+      ctrl.button.disabled = false
+      if (ctrl.progress) ctrl.progress.hidden = true
+    }
+    return
+  }
+
+  if (item?.url && /^https:\/\//.test(item.url)) {
     const link = document.createElement('a')
-    link.href = url
+    link.href = item.url
     link.download = name
     document.body.append(link)
     link.click()
     link.remove()
+    platformState[key] = { kind: 'direct_started', pct: 0, speed: '0.0' }
+    renderPlatformStatus(key)
     return
   }
-  statusState = { kind: 'local_hint', name }
-  renderStatus()
+
+  platformState[key] = { kind: 'manifest_error', pct: 0, speed: '0.0' }
+  renderPlatformStatus(key)
 }
 
-if (downloadAndroid) {
-  downloadAndroid.onclick = () => handlePlatformDownload('android', '17board-v0.1.0-android.apk')
-}
-if (downloadMacos) {
-  downloadMacos.onclick = () => handlePlatformDownload('macos', '17board-v0.1.0-macos.zip')
+for (const [key, ctrl] of Object.entries(downloadControls)) {
+  if (ctrl.button) {
+    ctrl.button.onclick = () => downloadPlatform(key, ctrl.mimeType, ctrl.fallbackName)
+  }
 }
 
 if (copyBtn) {
@@ -772,7 +925,8 @@ document.addEventListener('locale', () => {
     search.setAttribute('aria-label', localize('Search all features', '搜索全部功能'))
   }
   renderCopyButton()
-  renderStatus()
+  renderAllStatuses()
+  if (manifestData) renderReleaseNotes(manifestData)
   updateSwatchVisuals()
   updateReadout()
   const opened = groups.filter(({ panel }) => panel.open)

@@ -1,13 +1,64 @@
 // Serve release/ on localhost:18783 and set PLAYWRIGHT_DIR + CHROME_PATH.
 const assert = require('node:assert/strict')
+const { createHash } = require('node:crypto')
+const { readFileSync } = require('node:fs')
 const { chromium } = require(process.env.PLAYWRIGHT_DIR || 'playwright-core')
 const data = require('../release/manifest.json')
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const base = process.argv[2] || 'http://127.0.0.1:18783/'
 
 async function test(browser) {
   const page = await browser.newPage({ locale: 'en', acceptDownloads: true })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+
+  const androidParts = [Buffer.from('android-first'), Buffer.from('android-second')]
+  const macosParts = [Buffer.from('macos-first'), Buffer.from('macos-second')]
+  const androidCombined = Buffer.concat(androidParts)
+  const macosCombined = Buffer.concat(macosParts)
+  let androidFailures = 0
+  let androidMode = 'broken'
+
+  const androidFixture = {
+    filename: '17board-test-android.apk',
+    bytes: androidCombined.length,
+    mib: Number((androidCombined.length / 1048576).toFixed(2)),
+    sha256: digest(androidCombined),
+    url: '',
+    chunks: androidParts.map((part, i) => ({ path: 'test-android-part-' + i, bytes: part.length, sha256: digest(part) })),
+  }
+  const macosFixture = {
+    filename: '17board-test-macos.zip',
+    bytes: macosCombined.length,
+    mib: Number((macosCombined.length / 1048576).toFixed(2)),
+    sha256: digest(macosCombined),
+    url: '',
+    chunks: macosParts.map((part, i) => ({ path: 'test-macos-part-' + i, bytes: part.length, sha256: digest(part) })),
+  }
+  const manifestFixture = {
+    ...data,
+    release_notes: 'v0.1.0：\n1. 中文更新说明测试条目。',
+    release_notes_en: 'v0.1.0:\n1. English release notes fixture entry.',
+    platforms: {
+      ...data.platforms,
+      android: androidFixture,
+      macos: macosFixture,
+    },
+  }
+
+  await page.route('**/manifest.json', route => route.fulfill({ json: manifestFixture }))
+  await page.route('**/test-android-part-*', route => {
+    const i = Number(new URL(route.request().url()).pathname.slice(-1))
+    if (!i && androidMode === 'broken') {
+      androidFailures++
+      return route.fulfill({ body: Buffer.from('corrupt') })
+    }
+    return route.fulfill({ body: androidParts[i] })
+  })
+  await page.route('**/test-macos-part-*', route => {
+    const i = Number(new URL(route.request().url()).pathname.slice(-1))
+    return route.fulfill({ body: macosParts[i] })
+  })
 
   await page.goto(base, { waitUntil: 'networkidle' })
   const panels = page.locator('#features details')
@@ -18,7 +69,16 @@ async function test(browser) {
   assert.equal(await page.locator('#hash-macos').isVisible(), true)
 
   const androidSha = await page.textContent('#hash-android code')
-  assert.equal(androidSha.trim(), data.platforms.android.sha256)
+  assert.equal(androidSha.trim(), androidFixture.sha256)
+  const macosSha = await page.textContent('#hash-macos code')
+  assert.equal(macosSha.trim(), macosFixture.sha256)
+
+  // Bilingual release notes switch
+  assert.match(await page.textContent('#release-notes-body'), /English release notes fixture/)
+  await page.click('#language')
+  assert.match(await page.textContent('#release-notes-body'), /中文更新说明测试条目/)
+  await page.click('#language')
+  assert.match(await page.textContent('#release-notes-body'), /English release notes fixture/)
 
   const enDesc = await page.getAttribute('meta[name="description"]', 'content')
   for (const lang of ['en', 'zh']) {
@@ -63,12 +123,26 @@ async function test(browser) {
   assert.equal(await page.getAttribute('meta[name="description"]', 'content'), enDesc)
   assert.match(await page.textContent('#copy'), /Copied|Select & copy|Copy/)
 
-  // Download hint updates & repaints cleanly on locale change
+  // Chunked download integrity failure, retry, locale repaint, and verified downloads
+  const saves = []
+  page.on('download', d => saves.push(d))
   await page.click('#download-android')
-  assert.match(await page.textContent('#status'), /herdr-files/)
+  await page.waitForSelector('#download-android:enabled')
+  assert.equal(androidFailures, 3)
+  assert.equal(saves.length, 0)
+  assert.match(await page.textContent('#status-android'), /retry/)
   await page.click('#language')
-  assert.match(await page.textContent('#status'), /体验包已就绪/)
+  assert.match(await page.textContent('#status-android'), /重试/)
   await page.click('#language')
+
+  androidMode = 'correct'
+  const [androidSaved] = await Promise.all([page.waitForEvent('download'), page.click('#download-android')])
+  assert.equal(digest(readFileSync(await androidSaved.path())), androidFixture.sha256)
+  assert.match(await page.textContent('#status-android'), /SHA-256 verified/)
+
+  const [macosSaved] = await Promise.all([page.waitForEvent('download'), page.click('#download-macos')])
+  assert.equal(digest(readFileSync(await macosSaved.path())), macosFixture.sha256)
+  assert.match(await page.textContent('#status-macos'), /SHA-256 verified/)
 
   // Interactive canvas drawing, preset switch, and undo
   await page.setViewportSize({ width: 1280, height: 860 })
@@ -148,7 +222,7 @@ async function test(browser) {
   assert.equal(await page.getAttribute('html', 'lang'), 'zh')
 
   assert.deepEqual(errors, [])
-  console.log('OK: 16 layouts, theme & lang persistence, 6 groups / 24 bilingual entries, live canvas draw+undo+preset, release notes, SHA-256, filters, search, deep link, menu, privacy page, ?lang=zh')
+  console.log('OK: 16 layouts, theme & lang persistence, 6 groups / 24 bilingual entries, live canvas draw+undo+preset, bilingual release notes, chunked SHA-256 retry+verify (Android & macOS), filters, search, deep link, menu, privacy page, ?lang=zh')
 }
 
 ;(async () => {

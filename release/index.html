@@ -8,6 +8,9 @@
   <meta property="og:title" content="17board — Minimalist cross-platform handwriting whiteboard">
   <meta property="og:description" content="Just handwriting. Freeform feel, 120Hz ink engine, smart palm rejection, local-first storage across Mobile, Pad, and PC.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://xzqttt.github.io/17board/">
+  <meta name="twitter:card" content="summary">
+  <link rel="canonical" href="https://xzqttt.github.io/17board/">
   <link rel="icon" href="assets/icon.svg">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/geist.woff2">
   <link rel="stylesheet" href="site.css">
@@ -462,7 +465,7 @@
     <div>
       <div class="label"><span lang="en">Download &amp; build</span><span lang="zh">下载与安装</span></div>
       <h2><span lang="en">Install 17board v0.1.0.</span><span lang="zh">获取 17board v0.1.0。</span></h2>
-      <p><span lang="en">Prebuilt local release artifacts for Android and macOS are verified with SHA-256 checksums from <code>manifest.json</code>. iOS/iPadOS compiles cleanly with Xcode 27.2.</span><span lang="zh">Android 与 macOS 体验包均附 <code>manifest.json</code> 实测 SHA-256 校验值；iOS / iPadOS 已通过无签名 Release 编译，Windows 工程已就绪。</span></p>
+      <p><span lang="en">Prebuilt release packages for Android and macOS are delivered in verified chunks with SHA-256 checksums from <code>manifest.json</code>. iOS/iPadOS compiles cleanly with Xcode 27.2.</span><span lang="zh">Android 与 macOS 安装包通过分片并发下载并按 <code>manifest.json</code> 自动校验 SHA-256；iOS / iPadOS 已通过无签名 Release 编译，Windows 工程已就绪。</span></p>
     </div>
 
     <div class="rows">
@@ -470,10 +473,10 @@
         <h3><span lang="en">1. Android Phone &amp; Pad (.apk)</span><span lang="zh">1. Android 手机 / 平板安装包 (.apk)</span></h3>
         <p>Android 8+ · Universal Release <span id="android-meta"></span></p>
         <div class="dl-actions">
-          <button class="button primary" type="button" id="download-android"><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Get Android APK</span><span lang="zh">获取 Android APK</span></button>
+          <button class="button primary" type="button" id="download-android" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download Android APK</span><span lang="zh">下载 Android APK</span></button>
         </div>
-        <div class="local-path" id="android-path">~/herdr-files/17board-v0.1.0-android.apk</div>
-        <div id="status" role="status"></div>
+        <progress id="progress-android" hidden value="0" max="100"></progress>
+        <div id="status-android" class="dl-status" role="status"></div>
         <details class="disclosure-box" id="hash-android" hidden><summary>SHA-256 (Android APK)</summary><code></code></details>
         <details class="disclosure-box" id="release-notes" hidden><summary><span lang="en">Latest release notes (manifest)</span><span lang="zh">最新更新日志（来自发布清单）</span></summary><div id="release-notes-body"></div></details>
       </article>
@@ -482,11 +485,12 @@
         <h3><span lang="en">2. macOS Desktop (.zip)</span><span lang="zh">2. macOS 桌面安装包 (.zip)</span></h3>
         <p>macOS · Native Release App <span id="macos-meta"></span></p>
         <div class="dl-actions">
-          <button class="button outline" type="button" id="download-macos"><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Get macOS App</span><span lang="zh">获取 macOS 安装包</span></button>
+          <button class="button outline" type="button" id="download-macos" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download macOS App</span><span lang="zh">下载 macOS 安装包</span></button>
         </div>
-        <div class="local-path" id="macos-path">~/herdr-files/17board-v0.1.0-macos.zip</div>
+        <progress id="progress-macos" hidden value="0" max="100"></progress>
+        <div id="status-macos" class="dl-status" role="status"></div>
         <details class="disclosure-box" id="hash-macos" hidden><summary>SHA-256 (macOS ZIP)</summary><code></code></details>
-        <p><span lang="en">Unzip and move <code>17board.app</code> into Applications. Note: unsigned local builds may require right-click → Open on first launch.</span><span lang="zh">解压后将 <code>17board.app</code> 拖入「应用程序」；本地体验包如遇 Gatekeeper 提示，首次右键 → 打开即可。</span></p>
+        <p><span lang="en">Unzip and move <code>17board.app</code> into Applications. Note: unsigned builds may require right-click → Open on first launch.</span><span lang="zh">解压后将 <code>17board.app</code> 拖入「应用程序」；未签名版本如遇 Gatekeeper 提示，首次右键 → 打开即可。</span></p>
       </article>
 
       <article>
@@ -494,8 +498,9 @@
         <p><span lang="en">iOS / iPadOS Release build is verified (<code>Runner.app</code> 17.0 MB, <code>--no-codesign</code>). Run directly onto a connected device with your Apple signing profile:</span><span lang="zh">iOS / iPadOS 已通过无签名 Release 编译（<code>Runner.app</code> 17.0 MB），连接 iPhone / iPad 后直接执行以下命令签名安装：</span></p>
         <div class="shell">
           <div>Terminal<button id="copy" type="button"><span lang="en">Copy</span><span lang="zh">复制</span></button></div>
-          <pre id="commands" tabindex="0">cd ~/Projects/Github/17board
-flutter devices
+          <pre id="commands" tabindex="0">git clone https://github.com/xzqttt/17board.git
+cd 17board
+flutter pub get
 flutter run --release -d &lt;device_id&gt;
 # Windows host:
 flutter build windows --release</pre>
@@ -525,6 +530,7 @@ flutter build windows --release</pre>
 
 <footer class="wrap">
   <a href="#top" class="brand"><img src="assets/icon.svg" alt="" width="24" height="24">17board</a>
+  <a href="https://github.com/xzqttt/17board" rel="noopener">GitHub</a>
   <a href="privacy.html"><span lang="en">Privacy</span><span lang="zh">隐私说明</span></a>
   <a href="manifest.json"><span lang="en">Release manifest</span><span lang="zh">版本清单</span></a>
 </footer>
