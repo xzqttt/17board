@@ -13,9 +13,13 @@ import 'package:share_plus/share_plus.dart';
 import '../engine/hit_test.dart';
 import '../engine/ink_engine.dart';
 import '../models/board.dart';
+import '../models/board_item.dart';
 import '../models/stroke.dart';
 import '../ui/canvas/canvas_painters.dart';
+import '../ui/canvas/item_painter.dart';
 import '../ui/theme/board_theme.dart';
+import 'board_repository.dart';
+import 'image_cache_manager.dart';
 
 class BoardExporter {
   const BoardExporter._();
@@ -28,7 +32,12 @@ class BoardExporter {
     BoardDocument doc, {
     ui.Size? fallbackViewportSize,
   }) {
-    final bounds = computeAllStrokesBounds(doc.strokes);
+    ui.Rect? bounds = computeAllStrokesBounds(doc.strokes);
+    for (final item in doc.items) {
+      final b = item.bounds;
+      if (b.isEmpty) continue;
+      bounds = bounds == null ? b : bounds.expandToInclude(b);
+    }
     if (bounds != null && !bounds.isEmpty) {
       return bounds.inflate(_exportPadding);
     }
@@ -42,6 +51,8 @@ class BoardExporter {
   static Future<Uint8List> renderPngBytes(
     BoardDocument doc, {
     ui.Size? fallbackViewportSize,
+    ImageCacheManager? imageCache,
+    BoardRepository? repository,
   }) async {
     final worldRect = _computeExportWorldRect(
       doc,
@@ -71,9 +82,35 @@ class BoardExporter {
     canvas.save();
     canvas.translate(pan.dx, pan.dy);
     canvas.scale(scale, scale);
+
+    final entries = <({int z, int order, Stroke? stroke, BoardItem? item})>[];
+    var seq = 0;
+    for (final item in doc.items) {
+      entries.add((z: item.zIndex, order: seq++, stroke: null, item: item));
+    }
     for (final stroke in doc.strokes) {
-      final paint = InkEngine.buildPaint(stroke, darkCanvas: doc.darkCanvas);
-      canvas.drawPath(stroke.outlinePath, paint);
+      entries.add((z: stroke.zIndex, order: seq++, stroke: stroke, item: null));
+    }
+    entries.sort((a, b) {
+      final cmp = a.z.compareTo(b.z);
+      return cmp != 0 ? cmp : a.order.compareTo(b.order);
+    });
+    for (final entry in entries) {
+      if (entry.item != null) {
+        ItemPainter.paintItem(
+          canvas,
+          entry.item!,
+          darkCanvas: doc.darkCanvas,
+          viewportScale: scale,
+          isEditing: false,
+          imageCache: imageCache,
+          repository: repository,
+        );
+      } else {
+        final s = entry.stroke!;
+        final paint = InkEngine.buildPaint(s, darkCanvas: doc.darkCanvas);
+        canvas.drawPath(s.outlinePath, paint);
+      }
     }
     canvas.restore();
 
@@ -121,6 +158,9 @@ class BoardExporter {
     final tx = (-worldRect.left).toStringAsFixed(2);
     final ty = (-worldRect.top).toStringAsFixed(2);
     buf.writeln('  <g transform="translate($tx,$ty)">');
+    for (final item in doc.items) {
+      _writeSvgItem(buf, item, doc.darkCanvas);
+    }
     for (final stroke in doc.strokes) {
       final d = stroke.outline.toSvgPathData();
       if (d.isEmpty) continue;
@@ -138,6 +178,103 @@ class BoardExporter {
       ..writeln('  </g>')
       ..writeln('</svg>');
     return buf.toString();
+  }
+
+  static void _writeSvgItem(StringBuffer buf, BoardItem item, bool darkCanvas) {
+    final rotDeg = (item.rotation * 180.0 / math.pi).toStringAsFixed(2);
+    final cx = item.center.dx.toStringAsFixed(2);
+    final cy = item.center.dy.toStringAsFixed(2);
+    final openRot = item.rotation.abs() > 1e-4
+        ? '<g transform="rotate($rotDeg $cx $cy)">'
+        : '<g>';
+    switch (item) {
+      case StickyNoteItem s:
+        buf
+          ..writeln('    $openRot')
+          ..writeln(
+            '      <rect x="${s.x.toStringAsFixed(2)}" y="${s.y.toStringAsFixed(2)}" '
+            'width="${s.width.toStringAsFixed(2)}" height="${s.height.toStringAsFixed(2)}" '
+            'rx="10" fill="${_hexRgb(s.colorValue)}"/>',
+          );
+        if (s.text.isNotEmpty) {
+          buf.writeln(
+            '      <text x="$cx" y="$cy" fill="${_hexRgb(s.textColorValue)}" '
+            'font-size="${s.fontSize.toStringAsFixed(1)}" text-anchor="middle" '
+            'dominant-baseline="central">${_escapeXml(s.text)}</text>',
+          );
+        }
+        buf.writeln('    </g>');
+      case TextItem t:
+        buf.writeln('    $openRot');
+        if (t.backgroundColorValue != null) {
+          buf.writeln(
+            '      <rect x="${t.x.toStringAsFixed(2)}" y="${t.y.toStringAsFixed(2)}" '
+            'width="${t.width.toStringAsFixed(2)}" height="${t.height.toStringAsFixed(2)}" '
+            'rx="8" fill="${_hexRgb(t.backgroundColorValue!)}"/>',
+          );
+        }
+        if (t.text.isNotEmpty) {
+          buf.writeln(
+            '      <text x="${(t.x + 6).toStringAsFixed(2)}" '
+            'y="${(t.y + t.fontSize + 4).toStringAsFixed(2)}" '
+            'fill="${_hexRgb(t.colorValue)}" '
+            'font-size="${t.fontSize.toStringAsFixed(1)}">${_escapeXml(t.text)}</text>',
+          );
+        }
+        buf.writeln('    </g>');
+      case ShapeItem s:
+        final strokeHex = _hexRgb(s.strokeColorValue);
+        final fillHex = _hexRgb(s.fillColorValue);
+        final fillOp = (((s.fillColorValue >> 24) & 0xFF) / 255.0).toStringAsFixed(3);
+        buf.writeln('    $openRot');
+        if (s.shapeKind == ShapeKind.ellipse) {
+          buf.writeln(
+            '      <ellipse cx="$cx" cy="$cy" '
+            'rx="${(s.width * 0.5).toStringAsFixed(2)}" '
+            'ry="${(s.height * 0.5).toStringAsFixed(2)}" '
+            'fill="$fillHex" fill-opacity="$fillOp" stroke="$strokeHex" '
+            'stroke-width="${s.strokeWidth.toStringAsFixed(2)}"/>',
+          );
+        } else {
+          buf.writeln(
+            '      <rect x="${s.x.toStringAsFixed(2)}" y="${s.y.toStringAsFixed(2)}" '
+            'width="${s.width.toStringAsFixed(2)}" height="${s.height.toStringAsFixed(2)}" '
+            'rx="${s.cornerRadius.toStringAsFixed(2)}" fill="$fillHex" fill-opacity="$fillOp" '
+            'stroke="$strokeHex" stroke-width="${s.strokeWidth.toStringAsFixed(2)}"/>',
+          );
+        }
+        if (s.text.isNotEmpty) {
+          buf.writeln(
+            '      <text x="$cx" y="$cy" fill="${_hexRgb(s.textColorValue)}" '
+            'font-size="${s.fontSize.toStringAsFixed(1)}" text-anchor="middle" '
+            'dominant-baseline="central">${_escapeXml(s.text)}</text>',
+          );
+        }
+        buf.writeln('    </g>');
+      case ConnectorItem c:
+        final pts = c.resolvedControlPoints();
+        final d = c.style == ConnectorStyle.curved
+            ? 'M ${pts[0].dx.toStringAsFixed(2)} ${pts[0].dy.toStringAsFixed(2)} '
+              'C ${pts[1].dx.toStringAsFixed(2)} ${pts[1].dy.toStringAsFixed(2)}, '
+              '${pts[2].dx.toStringAsFixed(2)} ${pts[2].dy.toStringAsFixed(2)}, '
+              '${pts[3].dx.toStringAsFixed(2)} ${pts[3].dy.toStringAsFixed(2)}'
+            : pts
+                .asMap()
+                .entries
+                .map((e) =>
+                    '${e.key == 0 ? 'M' : 'L'} ${e.value.dx.toStringAsFixed(2)} ${e.value.dy.toStringAsFixed(2)}')
+                .join(' ');
+        buf.writeln(
+          '    <path d="$d" fill="none" stroke="${_hexRgb(c.strokeColorValue)}" '
+          'stroke-width="${c.strokeWidth.toStringAsFixed(2)}" stroke-linecap="round"/>',
+        );
+      case ImageItem img:
+        buf.writeln(
+          '    $openRot<rect x="${img.x.toStringAsFixed(2)}" y="${img.y.toStringAsFixed(2)}" '
+          'width="${img.width.toStringAsFixed(2)}" height="${img.height.toStringAsFixed(2)}" '
+          'rx="${img.cornerRadius.toStringAsFixed(2)}" fill="#e7eaef" stroke="#b5bac5"/></g>',
+        );
+    }
   }
 
   static void _writeSvgPaperPattern(
@@ -209,6 +346,53 @@ class BoardExporter {
                 ..setFillColor(bgColor)
                 ..drawRect(0, 0, size.x, size.y)
                 ..fillPath();
+
+              for (final item in doc.items) {
+                double py(double wy) => size.y - (wy - worldRect.top);
+                double px(double wx) => wx - worldRect.left;
+                switch (item) {
+                  case StickyNoteItem s:
+                    canvas
+                      ..setFillColor(_pdfColor(s.colorValue))
+                      ..drawRRect(px(s.x), py(s.y + s.height), s.width, s.height, 10, 10)
+                      ..fillPath();
+                  case ShapeItem s:
+                    canvas.saveContext();
+                    canvas.setStrokeColor(_pdfColor(s.strokeColorValue));
+                    canvas.setLineWidth(math.max(1.0, s.strokeWidth));
+                    if (s.shapeKind == ShapeKind.ellipse) {
+                      canvas.drawEllipse(
+                        px(s.center.dx),
+                        py(s.center.dy),
+                        s.width * 0.5,
+                        s.height * 0.5,
+                      );
+                    } else {
+                      canvas.drawRRect(
+                        px(s.x),
+                        py(s.y + s.height),
+                        s.width,
+                        s.height,
+                        s.cornerRadius,
+                        s.cornerRadius,
+                      );
+                    }
+                    canvas.strokePath();
+                    canvas.restoreContext();
+                  case ConnectorItem c:
+                    canvas.saveContext();
+                    canvas
+                      ..setStrokeColor(_pdfColor(c.strokeColorValue))
+                      ..setLineWidth(math.max(1.0, c.strokeWidth))
+                      ..moveTo(px(c.startX), py(c.startY))
+                      ..lineTo(px(c.endX), py(c.endY))
+                      ..strokePath();
+                    canvas.restoreContext();
+                  case TextItem _:
+                  case ImageItem _:
+                    break;
+                }
+              }
 
               for (final stroke in doc.strokes) {
                 final pts = stroke.outline.outlinePoints;
@@ -304,10 +488,14 @@ class BoardExporter {
   static Future<String?> exportAndSharePng(
     BoardDocument doc, {
     ui.Size? fallbackViewportSize,
+    ImageCacheManager? imageCache,
+    BoardRepository? repository,
   }) async {
     final bytes = await renderPngBytes(
       doc,
       fallbackViewportSize: fallbackViewportSize,
+      imageCache: imageCache,
+      repository: repository,
     );
     final baseName = _safeFileName(doc.title);
     return _saveOrShareBytes(

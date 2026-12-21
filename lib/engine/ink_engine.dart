@@ -539,3 +539,233 @@ class InkEngine {
     return ((h & 0xFFFF) / 32767.5) - 1.0;
   }
 }
+
+/// O(1)-amortized incremental 120Hz active stroke path builder.
+/// Baked quads stay immutable inside [_bakedPath]; only the last [_tailWindow]
+/// points are re-tessellated with end taper on each pointer sample.
+class IncrementalInkSession {
+  IncrementalInkSession({
+    required this.id,
+    required this.tool,
+    required this.colorValue,
+    required this.size,
+    required this.opacity,
+    required this.createdAtMs,
+    this.zIndex = 0,
+    required StrokePoint firstPoint,
+  })  : _profile = _profileFor(tool),
+        _seed = id.hashCode,
+        _baseRadius = math.max(0.25, size * 0.5) {
+    _raw.add(firstPoint);
+    _positions.add(firstPoint.offset);
+    _arcLen.add(0.0);
+    _radii.add(_baseRadius * (_profile.constantWidth ? 1.0 : 0.92));
+    _normals.add(const ui.Offset(0, 1));
+    _smoothedFactor = _profile.constantWidth ? 1.0 : 0.92;
+    _rebuildLivePath();
+  }
+
+  static const int _tailWindow = 10;
+
+  final String id;
+  final PenTool tool;
+  final int colorValue;
+  final double size;
+  final double opacity;
+  final int createdAtMs;
+  final int zIndex;
+
+  final _ToolProfile _profile;
+  final int _seed;
+  final double _baseRadius;
+
+  final List<StrokePoint> _raw = <StrokePoint>[];
+  final List<ui.Offset> _positions = <ui.Offset>[];
+  final List<double> _arcLen = <double>[];
+  final List<double> _radii = <double>[];
+  final List<ui.Offset> _normals = <ui.Offset>[];
+  final ui.Path _bakedPath = ui.Path();
+  int _bakedUpTo = 0;
+  double _smoothedFactor = 1.0;
+  ui.Offset _lastTangent = const ui.Offset(1, 0);
+  bool _hasRealPressure = false;
+  double _minP = double.infinity;
+  double _maxP = double.negativeInfinity;
+  ui.Path _livePath = ui.Path();
+
+  List<StrokePoint> get points => _raw;
+  ui.Path get livePath => _livePath;
+  int get pointCount => _raw.length;
+
+  void addPoint(StrokePoint point) {
+    final prevRaw = _raw.last;
+    final dx = point.x - prevRaw.x;
+    final dy = point.y - prevRaw.y;
+    if ((dx * dx + dy * dy) < 0.04) return;
+
+    _raw.add(point);
+    if (point.pressure < _minP) _minP = point.pressure;
+    if (point.pressure > _maxP) _maxP = point.pressure;
+    if (_raw.length == 1) return;
+    _hasRealPressure = (_maxP - _minP) > 0.035;
+
+    final i = _raw.length - 1;
+    final prevPos = _positions[i - 1];
+    final alpha = 1.0 - _profile.streamline;
+    final pos = ui.Offset(
+      prevPos.dx + (point.x - prevPos.dx) * alpha,
+      prevPos.dy + (point.y - prevPos.dy) * alpha,
+    );
+    _positions.add(pos);
+
+    final segDx = pos.dx - prevPos.dx;
+    final segDy = pos.dy - prevPos.dy;
+    final segLen = math.sqrt(segDx * segDx + segDy * segDy);
+    _arcLen.add(_arcLen[i - 1] + segLen);
+
+    double factor;
+    if (_profile.constantWidth) {
+      factor = 1.0;
+    } else if (_hasRealPressure) {
+      final p = point.pressure.clamp(0.02, 1.0);
+      final curved = math.pow(p, 0.72).toDouble();
+      final rawF = _profile.minPressureFactor +
+          (_profile.maxPressureFactor - _profile.minPressureFactor) * curved;
+      _smoothedFactor = _smoothedFactor * 0.55 + rawF * 0.45;
+      factor = _smoothedFactor;
+    } else {
+      final dt = math.max(1, point.timestampMs - prevRaw.timestampMs);
+      final velocity = (segLen / dt).clamp(0.0, 2.2);
+      final normV = (velocity / 1.45).clamp(0.0, 1.0);
+      final rawF = _profile.maxSpeedFactor -
+          (_profile.maxSpeedFactor - _profile.minSpeedFactor) * normV;
+      _smoothedFactor = _smoothedFactor * 0.65 + rawF * 0.35;
+      factor = _smoothedFactor;
+    }
+
+    if (tool == PenTool.pencil && point.tilt > 0.35) {
+      final tiltT = ((point.tilt - 0.35) / 0.9).clamp(0.0, 1.0);
+      factor *= 1.0 + tiltT * 1.15;
+    }
+    if (_profile.grainAmount > 0) {
+      factor *= 1.0 + InkEngine._hashUnit(_seed, i) * _profile.grainAmount;
+    }
+    _radii.add(math.max(0.2, _baseRadius * factor));
+
+    if (segLen >= 1e-5) {
+      _lastTangent = ui.Offset(segDx / segLen, segDy / segLen);
+    }
+    final n = ui.Offset(-_lastTangent.dy, _lastTangent.dx);
+    if (i == 1) {
+      _normals[0] = n;
+    }
+    _normals.add(n);
+
+    _bakeStableSegments();
+    _rebuildLivePath();
+  }
+
+  void _bakeStableSegments() {
+    final limit = _positions.length - _tailWindow;
+    if (limit <= _bakedUpTo + 1) return;
+    while (_bakedUpTo < limit - 1) {
+      final i = _bakedUpTo;
+      final j = i + 1;
+      final p0 = _positions[i];
+      final p1 = _positions[j];
+      final n0 = _normals[i];
+      final n1 = _normals[j];
+      final r0 = _taperedRadius(i, isLive: false);
+      final r1 = _taperedRadius(j, isLive: false);
+      final quad = ui.Path()
+        ..moveTo(p0.dx + n0.dx * r0, p0.dy + n0.dy * r0)
+        ..lineTo(p1.dx + n1.dx * r1, p1.dy + n1.dy * r1)
+        ..lineTo(p1.dx - n1.dx * r1, p1.dy - n1.dy * r1)
+        ..lineTo(p0.dx - n0.dx * r0, p0.dy - n0.dy * r0)
+        ..close();
+      _bakedPath.addPath(quad, ui.Offset.zero);
+      if (!_profile.flatCap) {
+        _bakedPath.addOval(ui.Rect.fromCircle(center: p1, radius: r1));
+      }
+      _bakedUpTo = j;
+    }
+  }
+
+  double _taperedRadius(int i, {required bool isLive}) {
+    var r = _radii[i];
+    final totalLen = math.max(1.0, _arcLen.last);
+    final s = _arcLen[i];
+    if (_profile.taperStartFrac > 0) {
+      final startWindow = math.max(1.0, totalLen * _profile.taperStartFrac);
+      if (s < startWindow) {
+        final t = InkEngine._smoothstep(s / startWindow);
+        r *= _profile.taperStartMin + (1.0 - _profile.taperStartMin) * t;
+      }
+    }
+    if (isLive && _profile.taperEndFrac > 0 && _positions.length > 3) {
+      final endWindow = math.max(1.0, totalLen * _profile.taperEndFrac);
+      final rem = totalLen - s;
+      if (rem < endWindow) {
+        final t = InkEngine._smoothstep(rem / endWindow);
+        r *= _profile.taperEndMin + (1.0 - _profile.taperEndMin) * t;
+      }
+    }
+    return math.max(0.2, r);
+  }
+
+  void _rebuildLivePath() {
+    if (_positions.length == 1) {
+      _livePath = ui.Path()
+        ..addOval(ui.Rect.fromCircle(center: _positions.first, radius: _baseRadius));
+      return;
+    }
+    final path = ui.Path()..addPath(_bakedPath, ui.Offset.zero);
+    final startIdx = math.max(0, _bakedUpTo);
+    final tailLeft = <ui.Offset>[];
+    final tailRight = <ui.Offset>[];
+    for (var i = startIdx; i < _positions.length; i++) {
+      final p = _positions[i];
+      final n = _normals[i];
+      final r = _taperedRadius(i, isLive: true);
+      tailLeft.add(ui.Offset(p.dx + n.dx * r, p.dy + n.dy * r));
+      tailRight.add(ui.Offset(p.dx - n.dx * r, p.dy - n.dy * r));
+    }
+    final outline = <ui.Offset>[...tailLeft];
+    for (var i = tailRight.length - 1; i >= 0; i--) {
+      outline.add(tailRight[i]);
+    }
+    if (outline.length >= 3) {
+      path.addPath(InkEngine._buildMidpointBezierPath(outline), ui.Offset.zero);
+    }
+    if (!_profile.flatCap) {
+      path.addOval(
+        ui.Rect.fromCircle(
+          center: _positions.last,
+          radius: _taperedRadius(_positions.length - 1, isLive: true),
+        ),
+      );
+      if (startIdx == 0) {
+        path.addOval(
+          ui.Rect.fromCircle(
+            center: _positions.first,
+            radius: _taperedRadius(0, isLive: true),
+          ),
+        );
+      }
+    }
+    _livePath = path;
+  }
+
+  Stroke toStroke() {
+    return Stroke(
+      id: id,
+      tool: tool,
+      colorValue: colorValue,
+      size: size,
+      opacity: opacity,
+      points: List<StrokePoint>.from(_raw),
+      createdAtMs: createdAtMs,
+      zIndex: zIndex,
+    );
+  }
+}

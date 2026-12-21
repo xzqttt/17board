@@ -1,3 +1,4 @@
+import 'board_item.dart';
 import 'stroke.dart';
 
 class BoardViewportData {
@@ -37,6 +38,7 @@ class BoardMeta {
     required this.paperStyle,
     required this.darkCanvas,
     required this.strokeCount,
+    this.itemCount = 0,
     required this.createdAtMs,
     required this.updatedAtMs,
   });
@@ -46,6 +48,7 @@ class BoardMeta {
   final PaperStyle paperStyle;
   final bool darkCanvas;
   final int strokeCount;
+  final int itemCount;
   final int createdAtMs;
   final int updatedAtMs;
 
@@ -54,6 +57,7 @@ class BoardMeta {
     PaperStyle? paperStyle,
     bool? darkCanvas,
     int? strokeCount,
+    int? itemCount,
     int? updatedAtMs,
   }) {
     return BoardMeta(
@@ -62,6 +66,7 @@ class BoardMeta {
       paperStyle: paperStyle ?? this.paperStyle,
       darkCanvas: darkCanvas ?? this.darkCanvas,
       strokeCount: strokeCount ?? this.strokeCount,
+      itemCount: itemCount ?? this.itemCount,
       createdAtMs: createdAtMs,
       updatedAtMs: updatedAtMs ?? this.updatedAtMs,
     );
@@ -73,6 +78,7 @@ class BoardMeta {
         'paperStyle': paperStyle.name,
         'darkCanvas': darkCanvas,
         'strokeCount': strokeCount,
+        if (itemCount > 0) 'itemCount': itemCount,
         'createdAt': createdAtMs,
         'updatedAt': updatedAtMs,
       };
@@ -84,6 +90,7 @@ class BoardMeta {
       paperStyle: PaperStyle.fromName(json['paperStyle'] as String?),
       darkCanvas: (json['darkCanvas'] as bool?) ?? false,
       strokeCount: (json['strokeCount'] as num?)?.toInt() ?? 0,
+      itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
       createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
       updatedAtMs: (json['updatedAt'] as num?)?.toInt() ?? 0,
     );
@@ -98,12 +105,17 @@ class BoardDocument {
     required this.darkCanvas,
     required this.viewport,
     required this.strokes,
+    List<BoardItem>? items,
     required this.createdAtMs,
     required this.updatedAtMs,
     this.schemaVersion = currentSchemaVersion,
-  });
+    this.rev = 1,
+    this.deviceId = '',
+    Map<String, int>? deletedIds,
+  })  : items = items ?? <BoardItem>[],
+        deletedIds = deletedIds ?? <String, int>{};
 
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
 
   final String id;
   String title;
@@ -111,9 +123,13 @@ class BoardDocument {
   bool darkCanvas;
   BoardViewportData viewport;
   List<Stroke> strokes;
+  List<BoardItem> items;
   final int createdAtMs;
   int updatedAtMs;
   final int schemaVersion;
+  int rev;
+  String deviceId;
+  Map<String, int> deletedIds;
 
   BoardMeta toMeta() => BoardMeta(
         id: id,
@@ -121,6 +137,7 @@ class BoardDocument {
         paperStyle: paperStyle,
         darkCanvas: darkCanvas,
         strokeCount: strokes.length,
+        itemCount: items.length,
         createdAtMs: createdAtMs,
         updatedAtMs: updatedAtMs,
       );
@@ -134,7 +151,11 @@ class BoardDocument {
         'viewport': viewport.toJson(),
         'createdAt': createdAtMs,
         'updatedAt': updatedAtMs,
+        'rev': rev,
+        if (deviceId.isNotEmpty) 'deviceId': deviceId,
+        if (deletedIds.isNotEmpty) 'deletedIds': deletedIds,
         'strokes': strokes.map((s) => s.toJson()).toList(growable: false),
+        'items': items.map((item) => item.toJson()).toList(growable: false),
       };
 
   factory BoardDocument.fromJson(Map<String, dynamic> json) {
@@ -146,6 +167,23 @@ class BoardDocument {
             .where((s) => s.id.isNotEmpty && s.points.isNotEmpty)
             .toList(growable: true)
         : <Stroke>[];
+    final rawItems = json['items'];
+    final items = rawItems is List
+        ? rawItems
+            .whereType<Map<String, dynamic>>()
+            .map(BoardItem.fromJson)
+            .whereType<BoardItem>()
+            .toList(growable: true)
+        : <BoardItem>[];
+    final rawDeleted = json['deletedIds'];
+    final deletedIds = <String, int>{};
+    if (rawDeleted is Map) {
+      rawDeleted.forEach((k, v) {
+        if (k is String && v is num) {
+          deletedIds[k] = v.toInt();
+        }
+      });
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     return BoardDocument(
       id: (json['id'] as String?) ?? '',
@@ -158,9 +196,13 @@ class BoardDocument {
             : null,
       ),
       strokes: strokes,
+      items: items,
       createdAtMs: (json['createdAt'] as num?)?.toInt() ?? now,
       updatedAtMs: (json['updatedAt'] as num?)?.toInt() ?? now,
       schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+      rev: (json['rev'] as num?)?.toInt() ?? 1,
+      deviceId: (json['deviceId'] as String?) ?? '',
+      deletedIds: deletedIds,
     );
   }
 }

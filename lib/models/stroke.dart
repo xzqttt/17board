@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import '../engine/ink_engine.dart';
@@ -16,7 +17,20 @@ enum PenTool {
   }
 }
 
-enum CanvasTool { pen, marker, highlighter, pencil, eraser, lasso }
+enum CanvasTool {
+  select,
+  hand,
+  pen,
+  marker,
+  highlighter,
+  pencil,
+  eraser,
+  lasso,
+  stickyNote,
+  text,
+  shape,
+  connector,
+}
 
 enum EraserMode { object, precision }
 
@@ -126,7 +140,10 @@ class Stroke {
     required this.opacity,
     required List<StrokePoint> points,
     required this.createdAtMs,
-  }) : points = List<StrokePoint>.unmodifiable(points);
+    this.zIndex = 0,
+    int? updatedAtMs,
+  })  : points = List<StrokePoint>.unmodifiable(points),
+        updatedAtMs = updatedAtMs ?? createdAtMs;
 
   final String id;
   final PenTool tool;
@@ -135,6 +152,8 @@ class Stroke {
   final double opacity;
   final List<StrokePoint> points;
   final int createdAtMs;
+  final int zIndex;
+  final int updatedAtMs;
 
   InkOutlineData? _cachedOutline;
 
@@ -162,7 +181,30 @@ class Stroke {
       opacity: opacity,
       points: nextPoints,
       createdAtMs: createdAtMs,
+      zIndex: zIndex,
+      updatedAtMs: updatedAtMs,
     );
+  }
+
+  Stroke rotated({
+    required double angleRad,
+    required ui.Offset pivot,
+  }) {
+    if (angleRad.abs() < 1e-6) return this;
+    final c = math.cos(angleRad);
+    final s = math.sin(angleRad);
+    final nextPoints = points.map((p) {
+      final dx = p.x - pivot.dx;
+      final dy = p.y - pivot.dy;
+      return StrokePoint(
+        x: pivot.dx + dx * c - dy * s,
+        y: pivot.dy + dx * s + dy * c,
+        pressure: p.pressure,
+        tilt: p.tilt,
+        timestampMs: p.timestampMs,
+      );
+    }).toList(growable: false);
+    return copyWith(points: nextPoints);
   }
 
   Stroke copyWith({
@@ -173,6 +215,8 @@ class Stroke {
     double? opacity,
     List<StrokePoint>? points,
     int? createdAtMs,
+    int? zIndex,
+    int? updatedAtMs,
   }) {
     return Stroke(
       id: id ?? this.id,
@@ -182,6 +226,8 @@ class Stroke {
       opacity: opacity ?? this.opacity,
       points: points ?? this.points,
       createdAtMs: createdAtMs ?? this.createdAtMs,
+      zIndex: zIndex ?? this.zIndex,
+      updatedAtMs: updatedAtMs ?? this.updatedAtMs,
     );
   }
 
@@ -192,6 +238,8 @@ class Stroke {
         'size': _round2(size),
         'opacity': _round3(opacity.clamp(0.0, 1.0)),
         'createdAt': createdAtMs,
+        if (zIndex != 0) 'z': zIndex,
+        if (updatedAtMs != createdAtMs) 'updatedAt': updatedAtMs,
         'pts': points.map((p) => p.toJson()).toList(growable: false),
       };
 
@@ -202,13 +250,16 @@ class Stroke {
         : const <StrokePoint>[];
     final size = (json['size'] as num?)?.toDouble() ?? 3.2;
     final opacity = (json['opacity'] as num?)?.toDouble() ?? 1.0;
+    final created = (json['createdAt'] as num?)?.toInt() ?? 0;
     return Stroke(
       id: (json['id'] as String?) ?? '',
       tool: PenTool.fromName(json['tool'] as String?),
       colorValue: (json['color'] as num?)?.toInt() ?? 0xFF1C1C1E,
       size: size.isFinite ? size.clamp(0.5, 160.0) : 3.2,
       opacity: opacity.isFinite ? opacity.clamp(0.0, 1.0) : 1.0,
-      createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
+      createdAtMs: created,
+      zIndex: (json['z'] as num?)?.toInt() ?? 0,
+      updatedAtMs: (json['updatedAt'] as num?)?.toInt() ?? created,
       points: pts,
     );
   }
