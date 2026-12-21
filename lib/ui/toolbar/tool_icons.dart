@@ -201,6 +201,75 @@ class _ToolGlyphPainter extends CustomPainter {
             d = next + 3.2;
           }
         }
+
+      case CanvasTool.select:
+        final arrow = Path()
+          ..moveTo(w * 0.28, h * 0.14)
+          ..lineTo(w * 0.28, h * 0.80)
+          ..lineTo(w * 0.45, h * 0.63)
+          ..lineTo(w * 0.60, h * 0.88)
+          ..lineTo(w * 0.70, h * 0.82)
+          ..lineTo(w * 0.56, h * 0.58)
+          ..lineTo(w * 0.78, h * 0.58)
+          ..close();
+        canvas.drawPath(arrow, Paint()..color = selected ? accentColor : bodyColor);
+        canvas.drawPath(arrow, outline);
+
+      case CanvasTool.hand:
+        final palm = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(cx, h * 0.60), width: w * 0.48, height: h * 0.36),
+          const Radius.circular(6),
+        );
+        canvas.drawRRect(palm, Paint()..color = selected ? accentColor.withValues(alpha: 0.25) : bodyColor);
+        canvas.drawRRect(palm, outline);
+        for (final fx in [0.34, 0.45, 0.56, 0.66]) {
+          final finger = RRect.fromRectAndRadius(
+            Rect.fromLTRB(w * fx - 2.2, h * 0.20, w * fx + 2.2, h * 0.52),
+            const Radius.circular(2.2),
+          );
+          canvas.drawRRect(finger, Paint()..color = selected ? accentColor : outlineColor);
+        }
+
+      case CanvasTool.stickyNote:
+        final note = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(cx, h * 0.50), width: w * 0.68, height: h * 0.62),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(note, Paint()..color = const Color(0xFFFFF3A3));
+        canvas.drawRRect(note, outline);
+
+      case CanvasTool.text:
+        final tp = TextPainter(
+          text: TextSpan(
+            text: 'T',
+            style: TextStyle(
+              fontSize: h * 0.56,
+              fontWeight: FontWeight.w700,
+              color: selected ? accentColor : outlineColor,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(cx - tp.width * 0.5, h * 0.5 - tp.height * 0.5));
+        tp.dispose();
+
+      case CanvasTool.shape:
+        final rect = Rect.fromCenter(center: Offset(cx, h * 0.50), width: w * 0.64, height: h * 0.50);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+          Paint()..color = (selected ? accentColor : outlineColor).withValues(alpha: 0.22),
+        );
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), outline);
+
+      case CanvasTool.connector:
+        final linePaint = Paint()
+          ..color = selected ? accentColor : outlineColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.9
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(w * 0.20, h * 0.72), Offset(w * 0.78, h * 0.28), linePaint);
+        canvas.drawCircle(Offset(w * 0.20, h * 0.72), 2.5, Paint()..color = linePaint.color);
+        canvas.drawCircle(Offset(w * 0.78, h * 0.28), 2.5, Paint()..color = linePaint.color);
     }
   }
 

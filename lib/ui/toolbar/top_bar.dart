@@ -28,6 +28,7 @@ class TopFloatingBar extends StatelessWidget {
     required this.onBack,
     required this.onRename,
     required this.onMenuAction,
+    this.centerWidget,
   });
 
   final BoardController controller;
@@ -35,6 +36,7 @@ class TopFloatingBar extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onRename;
   final ValueChanged<BoardMenuAction> onMenuAction;
+  final Widget? centerWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +86,10 @@ class TopFloatingBar extends StatelessWidget {
           ),
         ),
         const Spacer(),
+        if (centerWidget != null) ...[
+          centerWidget!,
+          const Spacer(),
+        ],
         // Right pill: Undo / Redo / Stylus lock / More menu.
         FrostedPill(
           dark: dark,

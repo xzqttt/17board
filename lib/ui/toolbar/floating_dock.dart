@@ -13,14 +13,17 @@ class FloatingDock extends StatelessWidget {
     required this.isCompact,
     required this.onToolTapped,
     required this.onPaletteButtonTapped,
+    this.onDoneMarkup,
   });
 
   final BoardController controller;
   final bool isCompact;
   final ValueChanged<CanvasTool> onToolTapped;
   final VoidCallback onPaletteButtonTapped;
+  final VoidCallback? onDoneMarkup;
 
   static const List<CanvasTool> _tools = [
+    CanvasTool.select,
     CanvasTool.pen,
     CanvasTool.marker,
     CanvasTool.highlighter,
@@ -39,52 +42,147 @@ class FloatingDock extends StatelessWidget {
       dark: dark,
       borderRadius: 30,
       padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 8 : 14,
+        horizontal: isCompact ? 6 : 14,
         vertical: isCompact ? 4 : 6,
       ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final tool in _tools) ...[
+              _DockToolButton(
+                tool: tool,
+                selected: controller.activeTool == tool,
+                inkColor: currentColor,
+                dark: dark,
+                compact: isCompact,
+                onTap: () => onToolTapped(tool),
+              ),
+              SizedBox(width: isCompact ? 1 : 6),
+            ],
+            Container(
+              width: 1,
+              height: 26,
+              margin: EdgeInsets.symmetric(horizontal: isCompact ? 3 : 10),
+              color: BoardTheme.chromeBorder(dark),
+            ),
+            if (isCompact)
+              _PaletteTriggerDot(
+                color: currentColor,
+                dark: dark,
+                onTap: onPaletteButtonTapped,
+              )
+            else ...[
+              for (final colorVal in quickColors) ...[
+                _QuickColorDot(
+                  color: Color(colorVal),
+                  selected: controller.colorValue == colorVal,
+                  dark: dark,
+                  onTap: () => controller.setColor(colorVal),
+                ),
+                const SizedBox(width: 8),
+              ],
+              _RainbowWheelButton(
+                dark: dark,
+                selected: !quickColors.contains(controller.colorValue),
+                currentColor: currentColor,
+                onTap: onPaletteButtonTapped,
+              ),
+            ],
+            if (onDoneMarkup != null) ...[
+              const SizedBox(width: 4),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(38, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: onDoneMarkup,
+                child: Text(
+                  '完成',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: BoardTheme.accent(dark),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Minimal bottom pill for view-first mobile browsing (iPhone / Android Phone).
+class PhoneBrowseBar extends StatelessWidget {
+  const PhoneBrowseBar({
+    super.key,
+    required this.dark,
+    required this.onEnterMarkup,
+    required this.onQuickInsert,
+    required this.onFitContent,
+  });
+
+  final bool dark;
+  final VoidCallback onEnterMarkup;
+  final VoidCallback onQuickInsert;
+  final VoidCallback onFitContent;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = BoardTheme.chromeInk(dark);
+    final accent = BoardTheme.accent(dark);
+
+    return FrostedPill(
+      dark: dark,
+      borderRadius: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final tool in _tools) ...[
-            _DockToolButton(
-              tool: tool,
-              selected: controller.activeTool == tool,
-              inkColor: currentColor,
-              dark: dark,
-              compact: isCompact,
-              onTap: () => onToolTapped(tool),
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onEnterMarkup,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.draw_outlined, size: 18, color: accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    '标注',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            SizedBox(width: isCompact ? 2 : 6),
-          ],
+          ),
           Container(
             width: 1,
-            height: 26,
-            margin: EdgeInsets.symmetric(horizontal: isCompact ? 6 : 10),
+            height: 20,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
             color: BoardTheme.chromeBorder(dark),
           ),
-          if (isCompact)
-            _PaletteTriggerDot(
-              color: currentColor,
-              dark: dark,
-              onTap: onPaletteButtonTapped,
-            )
-          else ...[
-            for (final colorVal in quickColors) ...[
-              _QuickColorDot(
-                color: Color(colorVal),
-                selected: controller.colorValue == colorVal,
-                dark: dark,
-                onTap: () => controller.setColor(colorVal),
-              ),
-              const SizedBox(width: 8),
-            ],
-            _RainbowWheelButton(
-              dark: dark,
-              selected: !quickColors.contains(controller.colorValue),
-              currentColor: currentColor,
-              onTap: onPaletteButtonTapped,
-            ),
-          ],
+          IconButton(
+            tooltip: '插入便签 / 文字 / 图片',
+            visualDensity: VisualDensity.compact,
+            onPressed: onQuickInsert,
+            icon: Icon(Icons.add_box_outlined, size: 20, color: ink),
+          ),
+          IconButton(
+            tooltip: '适应全部内容',
+            visualDensity: VisualDensity.compact,
+            onPressed: onFitContent,
+            icon: Icon(Icons.fit_screen_rounded, size: 20, color: ink),
+          ),
         ],
       ),
     );
@@ -109,12 +207,18 @@ class _DockToolButton extends StatelessWidget {
   final VoidCallback onTap;
 
   String get _tooltip => switch (tool) {
+        CanvasTool.select => '选择 (V)',
+        CanvasTool.hand => '浏览 (H)',
         CanvasTool.pen => '钢笔 (1)',
         CanvasTool.marker => '马克笔 (2)',
         CanvasTool.highlighter => '荧光笔 (3)',
         CanvasTool.pencil => '铅笔 (4)',
         CanvasTool.eraser => '橡皮擦 (E)',
         CanvasTool.lasso => '套索 (L)',
+        CanvasTool.stickyNote => '便签 (N)',
+        CanvasTool.text => '文本 (T)',
+        CanvasTool.shape => '图形 (S)',
+        CanvasTool.connector => '连线 (C)',
       };
 
   @override
@@ -126,8 +230,8 @@ class _DockToolButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          width: compact ? 38 : 44,
-          height: compact ? 42 : 46,
+          width: compact ? 32 : 42,
+          height: compact ? 40 : 44,
           decoration: BoxDecoration(
             color: selected ? BoardTheme.chromeHover(dark) : Colors.transparent,
             borderRadius: BorderRadius.circular(14),

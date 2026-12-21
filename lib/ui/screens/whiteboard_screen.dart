@@ -1,18 +1,25 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../engine/board_controller.dart';
 import '../../engine/viewport_controller.dart';
 import '../../models/board.dart';
+import '../../models/board_item.dart';
+import '../../models/device_role.dart';
 import '../../models/stroke.dart';
 import '../../storage/board_exporter.dart';
 import '../../storage/board_repository.dart';
+import '../../storage/image_cache_manager.dart';
+import '../canvas/inline_text_editor.dart';
 import '../canvas/whiteboard_canvas.dart';
 import '../theme/board_theme.dart';
+import '../toolbar/canvas_context_menu.dart';
 import '../toolbar/floating_dock.dart';
 import '../toolbar/frosted_pill.dart';
+import '../toolbar/insert_bar.dart';
 import '../toolbar/tool_popover.dart';
 import '../toolbar/top_bar.dart';
 import '../toolbar/zoom_pill.dart';
@@ -24,17 +31,21 @@ class WhiteboardScreen extends StatefulWidget {
     required this.controller,
     required this.viewport,
     this.repository,
+    this.deviceRoleOverride,
+    this.imageCache,
   });
 
   final BoardController controller;
   final ViewportController viewport;
   final BoardRepository? repository;
+  final DeviceRole? deviceRoleOverride;
+  final ImageCacheManager? imageCache;
 
   @override
   State<WhiteboardScreen> createState() => _WhiteboardScreenState();
 }
 
-enum _PopoverKind { none, toolOptions, palette }
+enum _PopoverKind { none, toolOptions, palette, shapePicker }
 
 class _WhiteboardScreenState extends State<WhiteboardScreen>
     with WidgetsBindingObserver {
@@ -42,6 +53,11 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
   _PopoverKind _popover = _PopoverKind.none;
   bool _spacePressed = false;
   bool _isExporting = false;
+  bool _initializedRole = false;
+  late DeviceRole _role;
+  bool _inkTrayOpen = true;
+  late ImageCacheManager _imageCache;
+  bool _ownsImageCache = false;
 
   BoardController get _c => widget.controller;
   ViewportController get _vp => widget.viewport;
@@ -50,12 +66,41 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.imageCache != null) {
+      _imageCache = widget.imageCache!;
+    } else {
+      _imageCache = ImageCacheManager();
+      _ownsImageCache = true;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedRole) {
+      _initializedRole = true;
+      _role = widget.deviceRoleOverride ?? detectDeviceRole(context);
+      switch (_role) {
+        case DeviceRole.phone:
+          _inkTrayOpen = false;
+          _c.selectTool(CanvasTool.hand);
+        case DeviceRole.desktop:
+          _inkTrayOpen = false;
+          _c.selectTool(CanvasTool.select);
+        case DeviceRole.tablet:
+          _inkTrayOpen = true;
+          _c.selectTool(CanvasTool.pen);
+      }
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _focusNode.dispose();
+    if (_ownsImageCache) {
+      _imageCache.dispose();
+    }
     super.dispose();
   }
 
@@ -74,8 +119,16 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
     }
   }
 
+  Offset _viewportCenterWorld() {
+    final size = MediaQuery.sizeOf(context);
+    return _vp.screenToWorld(Offset(size.width * 0.5, size.height * 0.5));
+  }
+
   void _onToolTapped(CanvasTool tool) {
-    if (_c.activeTool == tool && tool != CanvasTool.lasso) {
+    if (_c.activeTool == tool &&
+        tool != CanvasTool.lasso &&
+        tool != CanvasTool.select &&
+        tool != CanvasTool.hand) {
       setState(() {
         _popover = _popover == _PopoverKind.toolOptions
             ? _PopoverKind.none
@@ -95,7 +148,122 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
     });
   }
 
+  void _onToggleShapePicker() {
+    setState(() {
+      _popover = _popover == _PopoverKind.shapePicker
+          ? _PopoverKind.none
+          : _PopoverKind.shapePicker;
+    });
+  }
+
+  Future<void> _insertImage() async {
+    _closePopover();
+    try {
+      const group = XTypeGroup(
+        label: 'Images',
+        extensions: ['png', 'jpg', 'jpeg', 'webp'],
+      );
+      final file = await openFile(acceptedTypeGroups: [group]);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final decoded = await ImageCacheManager.decodeBoundedImage(bytes);
+      final natW = decoded.width.toDouble();
+      final natH = decoded.height.toDouble();
+      decoded.dispose();
+      final dot = file.name.lastIndexOf('.');
+      final ext = dot >= 0 ? file.name.substring(dot + 1) : 'png';
+      final item = await _c.addImageItem(
+        bytes,
+        ext: ext,
+        center: _viewportCenterWorld(),
+        naturalWidth: natW,
+        naturalHeight: natH,
+      );
+      if (item != null) {
+        _imageCache.registerBytesForTest(item.relativePath, bytes);
+        _c.selectTool(CanvasTool.select);
+        _c.showToast('已插入图片');
+      }
+    } catch (_) {
+      _c.showToast('插入图片失败');
+    }
+  }
+
+  Future<void> _pasteFromClipboard({Offset? worldPos}) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text != null && text.trim().isNotEmpty) {
+      _c.pastePlainText(text, worldPos ?? _viewportCenterWorld());
+      _c.showToast('已粘贴文本');
+    }
+  }
+
+  Future<void> _showPhoneQuickInsertSheet() async {
+    final dark = _c.document.darkCanvas;
+    final ink = BoardTheme.chromeInk(dark);
+    final bg = dark ? const Color(0xFF1F2127) : Colors.white;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(Icons.sticky_note_2_outlined, color: ink),
+                title: Text('新建便签', style: TextStyle(color: ink)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _c.addStickyNote(_viewportCenterWorld());
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.text_fields_rounded, color: ink),
+                title: Text('新建文本框', style: TextStyle(color: ink)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _c.addTextItem(_viewportCenterWorld(), centerAtPosition: true);
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.rounded_corner_rounded, color: ink),
+                title: Text('插入圆角矩形', style: TextStyle(color: ink)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _c.addShape(ShapeKind.roundedRect, _viewportCenterWorld());
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.image_outlined, color: ink),
+                title: Text('插入图片', style: TextStyle(color: ink)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_insertImage());
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    // Let the inline TextField handle typing keys natively while editing.
+    if (_c.editingItemId != null) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        _c.stopEditing();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
     final key = event.logicalKey;
     final keys = HardwareKeyboard.instance;
     final primaryMod = keys.isMetaPressed || keys.isControlPressed;
@@ -124,6 +292,40 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       _c.redo();
       return KeyEventResult.handled;
     }
+    if (primaryMod && key == LogicalKeyboardKey.keyA) {
+      _c.selectAll();
+      return KeyEventResult.handled;
+    }
+    if (primaryMod && key == LogicalKeyboardKey.keyC) {
+      _c.copySelection();
+      return KeyEventResult.handled;
+    }
+    if (primaryMod && key == LogicalKeyboardKey.keyD) {
+      _c.duplicateSelection();
+      return KeyEventResult.handled;
+    }
+    if (primaryMod && key == LogicalKeyboardKey.keyV) {
+      if (!_c.pasteInternal()) {
+        unawaited(_pasteFromClipboard());
+      }
+      return KeyEventResult.handled;
+    }
+    if (primaryMod && key == LogicalKeyboardKey.keyG) {
+      if (shift) {
+        _c.ungroupSelection();
+      } else {
+        _c.groupSelection();
+      }
+      return KeyEventResult.handled;
+    }
+    if (primaryMod && key == LogicalKeyboardKey.bracketRight) {
+      _c.bringSelectionToFront();
+      return KeyEventResult.handled;
+    }
+    if (primaryMod && key == LogicalKeyboardKey.bracketLeft) {
+      _c.sendSelectionToBack();
+      return KeyEventResult.handled;
+    }
     if (primaryMod && key == LogicalKeyboardKey.digit0) {
       _c.fitContentToViewport(MediaQuery.sizeOf(context));
       return KeyEventResult.handled;
@@ -143,9 +345,31 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       _vp.zoomByFactor(Offset(size.width * 0.5, size.height * 0.5), 1 / 1.2);
       return KeyEventResult.handled;
     }
+
+    // Arrow key nudging.
+    if (_c.hasSelection) {
+      final step = (shift ? 10.0 : 2.0) / _vp.scale.clamp(0.4, 2.5);
+      if (key == LogicalKeyboardKey.arrowLeft) {
+        _c.nudgeSelection(Offset(-step, 0));
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowRight) {
+        _c.nudgeSelection(Offset(step, 0));
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp) {
+        _c.nudgeSelection(Offset(0, -step));
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowDown) {
+        _c.nudgeSelection(Offset(0, step));
+        return KeyEventResult.handled;
+      }
+    }
+
     if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
-      if (_c.selectedStrokeIds.isNotEmpty) {
+      if (_c.hasSelection) {
         _c.deleteSelection();
         return KeyEventResult.handled;
       }
@@ -158,27 +382,74 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
 
     if (!primaryMod && !keys.isAltPressed) {
       if (key == LogicalKeyboardKey.digit1) {
+        setState(() => _inkTrayOpen = true);
         _c.selectTool(CanvasTool.pen);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.digit2) {
+        setState(() => _inkTrayOpen = true);
         _c.selectTool(CanvasTool.marker);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.digit3) {
+        setState(() => _inkTrayOpen = true);
         _c.selectTool(CanvasTool.highlighter);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.digit4) {
+        setState(() => _inkTrayOpen = true);
         _c.selectTool(CanvasTool.pencil);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyE) {
+        setState(() => _inkTrayOpen = true);
         _c.selectTool(CanvasTool.eraser);
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyL) {
+        setState(() => _inkTrayOpen = true);
         _c.selectTool(CanvasTool.lasso);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyV) {
+        _c.selectTool(CanvasTool.select);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyH) {
+        _c.selectTool(CanvasTool.hand);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyN) {
+        _c.addStickyNote(_viewportCenterWorld());
+        _c.selectTool(CanvasTool.select);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyT) {
+        _c.addTextItem(_viewportCenterWorld(), centerAtPosition: true);
+        _c.selectTool(CanvasTool.select);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyS) {
+        _onToggleShapePicker();
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyC) {
+        _c.selectTool(CanvasTool.connector);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyR) {
+        _c.toggleRuler(_viewportCenterWorld());
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyP) {
+        setState(() {
+          _inkTrayOpen = !_inkTrayOpen;
+          if (_inkTrayOpen) {
+            _c.selectTool(CanvasTool.pen);
+          } else {
+            _c.selectTool(_role == DeviceRole.phone ? CanvasTool.hand : CanvasTool.select);
+          }
+        });
         return KeyEventResult.handled;
       }
     }
@@ -251,13 +522,36 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       case BoardMenuAction.fitContent:
         _c.fitContentToViewport(size);
       case BoardMenuAction.exportPng:
-        await _runExport('PNG', () => BoardExporter.exportAndSharePng(_c.document, fallbackViewportSize: size));
+        await _runExport(
+          'PNG',
+          () => BoardExporter.exportAndSharePng(
+            _c.document,
+            fallbackViewportSize: size,
+            imageCache: _imageCache,
+            repository: widget.repository,
+          ),
+        );
       case BoardMenuAction.exportSvg:
-        await _runExport('SVG', () => BoardExporter.exportAndShareSvg(_c.document, fallbackViewportSize: size));
+        await _runExport(
+          'SVG',
+          () => BoardExporter.exportAndShareSvg(
+            _c.document,
+            fallbackViewportSize: size,
+          ),
+        );
       case BoardMenuAction.exportPdf:
-        await _runExport('PDF', () => BoardExporter.exportAndSharePdf(_c.document, fallbackViewportSize: size));
+        await _runExport(
+          'PDF',
+          () => BoardExporter.exportAndSharePdf(
+            _c.document,
+            fallbackViewportSize: size,
+          ),
+        );
       case BoardMenuAction.exportBoard:
-        await _runExport('.17board', () => BoardExporter.exportAndShareBoard(_c.document));
+        await _runExport(
+          '.17board',
+          () => BoardExporter.exportAndShareBoard(_c.document),
+        );
       case BoardMenuAction.importBoard:
         await _importBoardFile();
       case BoardMenuAction.clearBoard:
@@ -276,7 +570,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       if (path != null) {
         _c.showToast('已导出 $label');
       }
-    } catch (e) {
+    } catch (_) {
       _c.showToast('导出 $label 失败');
     } finally {
       if (mounted) {
@@ -295,13 +589,13 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       final imported = await repo.importBoard(parsed);
       await _c.switchDocument(imported);
       _c.showToast('已导入“${imported.title}”');
-    } catch (e) {
+    } catch (_) {
       _c.showToast('导入失败：文件格式无效');
     }
   }
 
   Future<void> _confirmClear() async {
-    if (_c.document.strokes.isEmpty) {
+    if (_c.document.strokes.isEmpty && _c.document.items.isEmpty) {
       _c.showToast('画布已经是空的');
       return;
     }
@@ -309,7 +603,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('清空画板'),
-        content: const Text('清空所有笔迹？之后仍可通过撤销恢复。'),
+        content: const Text('清空所有笔迹与对象？之后仍可通过撤销恢复。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -333,6 +627,9 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
     final size = MediaQuery.sizeOf(context);
     final isCompact = size.width < 600;
     final padding = MediaQuery.paddingOf(context);
+    final showTopInsert = _role != DeviceRole.phone && size.width >= 680;
+    final showDesktopInkDock =
+        _role != DeviceRole.desktop || _inkTrayOpen || _c.isDrawingToolActive;
 
     return Focus(
       focusNode: _focusNode,
@@ -343,15 +640,35 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // Full-bleed infinite 120Hz whiteboard canvas.
             WhiteboardCanvas(
               controller: _c,
               viewport: _vp,
               spacePressed: _spacePressed,
+              deviceRole: _role,
+              imageCache: _imageCache,
+              repository: widget.repository,
               onBeforeInteract: _closePopover,
+              onContextMenu: (globalPos, worldPos) {
+                unawaited(showCanvasContextMenu(
+                  context: context,
+                  controller: _c,
+                  globalPosition: globalPos,
+                  worldPosition: worldPos,
+                  onPasteFromClipboard: () =>
+                      unawaited(_pasteFromClipboard(worldPos: worldPos)),
+                  onInsertImage: () => unawaited(_insertImage()),
+                ));
+              },
             ),
 
-            // Top floating minimal bar.
+            // Single overlaid native TextField while editing any text/sticky/shape/connector label.
+            InlineTextEditorOverlay(
+              controller: _c,
+              viewport: _vp,
+              onEditingFinished: () => _focusNode.requestFocus(),
+            ),
+
+            // Top floating bar (with Freeform insert capsule on Desktop & Tablet).
             Positioned(
               left: 14 + padding.left,
               right: 14 + padding.right,
@@ -359,19 +676,41 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
               child: AutoFadeChrome(
                 isDrawing: _c.isActivelyDrawing,
                 child: ListenableBuilder(
-                  listenable: _c,
+                  listenable: Listenable.merge([_c, _c.rulerState]),
                   builder: (context, _) => TopFloatingBar(
                     controller: _c,
                     isCompact: isCompact,
                     onBack: _openGallery,
                     onRename: _renameBoard,
                     onMenuAction: _handleMenuAction,
+                    centerWidget: showTopInsert
+                        ? FreeformInsertBar(
+                            controller: _c,
+                            showInkToggle: _role == DeviceRole.desktop,
+                            inkTrayOpen: _inkTrayOpen,
+                            onToggleInkTray: () {
+                              setState(() {
+                                _inkTrayOpen = !_inkTrayOpen;
+                                if (_inkTrayOpen) {
+                                  _c.selectTool(CanvasTool.pen);
+                                } else {
+                                  _c.selectTool(CanvasTool.select);
+                                }
+                              });
+                            },
+                            onOpenShapePicker: _onToggleShapePicker,
+                            onInsertImage: () => unawaited(_insertImage()),
+                            onToggleRuler: () =>
+                                _c.toggleRuler(_viewportCenterWorld()),
+                            viewportCenterWorld: _viewportCenterWorld,
+                          )
+                        : null,
                   ),
                 ),
               ),
             ),
 
-            // Transient subtle toast banner (stylus auto-mode, undo/redo, export feedback).
+            // Transient toast banner.
             Positioned(
               top: 66 + padding.top,
               left: 0,
@@ -411,8 +750,28 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
               ),
             ),
 
+            // Shape picker popover anchored near top-center insert bar.
+            if (_popover == _PopoverKind.shapePicker)
+              Positioned(
+                top: 62 + padding.top,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: ShapePickerPopover(
+                    dark: _c.document.darkCanvas,
+                    onPick: (kind) {
+                      _c.setActiveShapeKind(kind);
+                      _c.addShape(kind, _viewportCenterWorld());
+                      _c.selectTool(CanvasTool.select);
+                      _closePopover();
+                    },
+                  ),
+                ),
+              ),
+
             // Tool / Palette popover above bottom dock.
-            if (_popover != _PopoverKind.none)
+            if (_popover == _PopoverKind.toolOptions ||
+                _popover == _PopoverKind.palette)
               Positioned(
                 bottom: (isCompact ? 78 : 84) + padding.bottom,
                 left: 0,
@@ -429,7 +788,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                 ),
               ),
 
-            // Bottom floating tool dock.
+            // Bottom floating dock adaptive per DeviceRole.
             Positioned(
               bottom: 14 + padding.bottom,
               left: 12,
@@ -439,18 +798,42 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                   isDrawing: _c.isActivelyDrawing,
                   child: ListenableBuilder(
                     listenable: _c,
-                    builder: (context, _) => FloatingDock(
-                      controller: _c,
-                      isCompact: isCompact,
-                      onToolTapped: _onToolTapped,
-                      onPaletteButtonTapped: _onPaletteTapped,
-                    ),
+                    builder: (context, _) {
+                      if (_role == DeviceRole.phone && !_inkTrayOpen) {
+                        return PhoneBrowseBar(
+                          dark: _c.document.darkCanvas,
+                          onEnterMarkup: () {
+                            setState(() => _inkTrayOpen = true);
+                            _c.selectTool(CanvasTool.pen);
+                          },
+                          onQuickInsert: () =>
+                              unawaited(_showPhoneQuickInsertSheet()),
+                          onFitContent: () => _c.fitContentToViewport(size),
+                        );
+                      }
+                      if (!showDesktopInkDock) {
+                        return const SizedBox.shrink();
+                      }
+                      return FloatingDock(
+                        controller: _c,
+                        isCompact: isCompact,
+                        onToolTapped: _onToolTapped,
+                        onPaletteButtonTapped: _onPaletteTapped,
+                        onDoneMarkup: _role == DeviceRole.phone
+                            ? () {
+                                _closePopover();
+                                setState(() => _inkTrayOpen = false);
+                                _c.selectTool(CanvasTool.hand);
+                              }
+                            : null,
+                      );
+                    },
                   ),
                 ),
               ),
             ),
 
-            // Bottom-right zoom pill (stepper shown on Pad/PC).
+            // Bottom-right zoom pill (Pad / PC).
             if (!isCompact)
               Positioned(
                 right: 16 + padding.right,
@@ -483,7 +866,6 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                 ),
               ),
 
-            // Tiny non-intrusive exporting indicator.
             if (_isExporting)
               const Positioned(
                 top: 72,

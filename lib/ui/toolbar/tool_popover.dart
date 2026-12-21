@@ -218,12 +218,18 @@ class ToolPopover extends StatelessWidget {
   }
 
   static String _toolLabel(CanvasTool tool) => switch (tool) {
+        CanvasTool.select => '选择',
+        CanvasTool.hand => '浏览',
         CanvasTool.pen => '钢笔',
         CanvasTool.marker => '马克笔',
         CanvasTool.highlighter => '荧光笔',
         CanvasTool.pencil => '铅笔',
         CanvasTool.eraser => '橡皮擦',
         CanvasTool.lasso => '套索',
+        CanvasTool.stickyNote => '便签',
+        CanvasTool.text => '文本',
+        CanvasTool.shape => '图形',
+        CanvasTool.connector => '连线',
       };
 }
 

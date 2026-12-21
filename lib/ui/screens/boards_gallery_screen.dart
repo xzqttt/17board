@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/board_controller.dart';
 import '../../models/board.dart';
+import '../../models/board_item.dart';
 import '../../models/stroke.dart';
 import '../../storage/board_exporter.dart';
 import '../../storage/board_repository.dart';
@@ -28,7 +29,7 @@ class BoardsGalleryScreen extends StatefulWidget {
 
 class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
   List<BoardMeta> _boards = const [];
-  final Map<String, List<Stroke>> _previews = <String, List<Stroke>>{};
+  final Map<String, ({List<Stroke> strokes, List<BoardItem> items})> _previews = {};
   bool _loading = true;
 
   @override
@@ -50,10 +51,10 @@ class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
   }
 
   Future<void> _loadPreview(String id) async {
-    final strokes = await widget.repository.loadPreviewStrokes(id);
+    final preview = await widget.repository.loadPreview(id);
     if (!mounted) return;
     setState(() {
-      _previews[id] = strokes;
+      _previews[id] = preview;
     });
   }
 
@@ -244,10 +245,11 @@ class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
               itemBuilder: (context, index) {
                 final meta = _boards[index];
                 final isCurrent = meta.id == widget.currentBoardId;
-                final preview = _previews[meta.id] ?? const [];
+                final preview = _previews[meta.id] ?? (strokes: const <Stroke>[], items: const <BoardItem>[]);
                 return _BoardCard(
                   meta: meta,
-                  previewStrokes: preview,
+                  previewStrokes: preview.strokes,
+                  previewItems: preview.items,
                   isCurrent: isCurrent,
                   updatedLabel: _formatTime(meta.updatedAtMs),
                   onTap: () => _openMeta(meta),
@@ -266,6 +268,7 @@ class _BoardCard extends StatelessWidget {
   const _BoardCard({
     required this.meta,
     required this.previewStrokes,
+    required this.previewItems,
     required this.isCurrent,
     required this.updatedLabel,
     required this.onTap,
@@ -277,6 +280,7 @@ class _BoardCard extends StatelessWidget {
 
   final BoardMeta meta;
   final List<Stroke> previewStrokes;
+  final List<BoardItem> previewItems;
   final bool isCurrent;
   final String updatedLabel;
   final VoidCallback onTap;
@@ -310,6 +314,7 @@ class _BoardCard extends StatelessWidget {
                 child: CustomPaint(
                   painter: BoardThumbnailPainter(
                     strokes: previewStrokes,
+                    items: previewItems,
                     paperStyle: meta.paperStyle,
                     darkCanvas: meta.darkCanvas,
                   ),
@@ -340,7 +345,9 @@ class _BoardCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '$updatedLabel · ${meta.strokeCount} 笔',
+                            meta.itemCount > 0
+                                ? '$updatedLabel · ${meta.strokeCount} 笔 · ${meta.itemCount} 对象'
+                                : '$updatedLabel · ${meta.strokeCount} 笔',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
