@@ -464,6 +464,44 @@ class _StrokeSelectionOverlayState extends State<StrokeSelectionOverlay> {
                   _c.updateSelectedItemStyle(endCap: next);
                 },
               ),
+            ] else if (single is ImageItem) ...[
+              _miniIconBtn(
+                tooltip: '切换圆角',
+                icon: Icons.rounded_corner_rounded,
+                color: single.cornerRadius > 0 ? accent : ink,
+                onTap: () {
+                  final next = single.cornerRadius < 6
+                      ? 12.0
+                      : (single.cornerRadius < 20 ? 28.0 : 0.0);
+                  _c.updateSelectedItemStyle(cornerRadius: next);
+                },
+              ),
+              _miniIconBtn(
+                tooltip: single.borderColorValue != null ? '关闭边框' : '添加边框',
+                icon: Icons.border_outer_rounded,
+                color: single.borderColorValue != null ? accent : ink,
+                onTap: () {
+                  if (single.borderColorValue != null) {
+                    _c.updateSelectedItemStyle(clearBorder: true);
+                  } else {
+                    _c.updateSelectedItemStyle(
+                      borderColorValue: dark ? 0x55FFFFFF : 0x33000000,
+                    );
+                  }
+                },
+              ),
+              _miniIconBtn(
+                tooltip: single.shadow ? '关闭阴影' : '开启阴影',
+                icon: Icons.blur_on_rounded,
+                color: single.shadow ? accent : ink,
+                onTap: () => _c.updateSelectedItemStyle(shadow: !single.shadow),
+              ),
+              _miniIconBtn(
+                tooltip: '还原原始比例',
+                icon: Icons.aspect_ratio_rounded,
+                color: ink,
+                onTap: () => _c.updateSelectedItemStyle(resetAspectRatio: true),
+              ),
             ] else if (_c.selectedStrokeIds.isNotEmpty) ...[
               for (final color in _c.quickPalette.take(3))
                 _dot(color, false, accent, () => _c.recolorSelection(color)),

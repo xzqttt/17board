@@ -352,6 +352,10 @@ class BoardRepository {
       };
     }).toList(growable: true);
 
+    final copiedScenes = source.scenes
+        .map((sc) => sc.copyWith(id: _uuid.v4(), createdAtMs: now, updatedAtMs: now))
+        .toList(growable: true);
+
     final copy = BoardDocument(
       id: _uuid.v4(),
       title: '${source.title} 副本',
@@ -362,12 +366,23 @@ class BoardRepository {
           .map((s) => s.copyWith(id: _uuid.v4()))
           .toList(growable: true),
       items: copiedItems,
+      scenes: copiedScenes,
+      starred: source.starred,
       createdAtMs: now,
       updatedAtMs: now,
       deviceId: _deviceId,
     );
     await saveBoard(copy);
     return copy;
+  }
+
+  Future<bool> toggleStarBoard(String id) async {
+    final doc = await loadBoard(id);
+    if (doc == null) return false;
+    doc.starred = !doc.starred;
+    doc.updatedAtMs = DateTime.now().millisecondsSinceEpoch;
+    await saveBoard(doc);
+    return doc.starred;
   }
 
   Future<void> renameBoard(String id, String title) async {
@@ -415,6 +430,10 @@ class BoardRepository {
       };
     }).toList(growable: true);
 
+    final freshScenes = imported.scenes
+        .map((sc) => sc.copyWith(id: _uuid.v4()))
+        .toList(growable: true);
+
     final fresh = BoardDocument(
       id: _uuid.v4(),
       title: imported.title.trim().isEmpty ? '导入的白板' : imported.title.trim(),
@@ -425,6 +444,8 @@ class BoardRepository {
           .map((s) => s.copyWith(id: _uuid.v4()))
           .toList(growable: true),
       items: freshItems,
+      scenes: freshScenes,
+      starred: imported.starred,
       createdAtMs: now,
       updatedAtMs: now,
       deviceId: _deviceId,

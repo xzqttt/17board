@@ -124,12 +124,16 @@ class PhoneBrowseBar extends StatelessWidget {
     required this.onEnterMarkup,
     required this.onQuickInsert,
     required this.onFitContent,
+    this.onOpenScenes,
+    this.sceneCount = 0,
   });
 
   final bool dark;
   final VoidCallback onEnterMarkup;
   final VoidCallback onQuickInsert;
   final VoidCallback onFitContent;
+  final VoidCallback? onOpenScenes;
+  final int sceneCount;
 
   @override
   Widget build(BuildContext context) {
@@ -177,6 +181,17 @@ class PhoneBrowseBar extends StatelessWidget {
             onPressed: onQuickInsert,
             icon: Icon(Icons.add_box_outlined, size: 20, color: ink),
           ),
+          if (onOpenScenes != null)
+            IconButton(
+              tooltip: sceneCount > 0 ? '场景导航 ($sceneCount)' : '场景导航',
+              visualDensity: VisualDensity.compact,
+              onPressed: onOpenScenes,
+              icon: Icon(
+                Icons.slideshow_rounded,
+                size: 20,
+                color: sceneCount > 0 ? accent : ink,
+              ),
+            ),
           IconButton(
             tooltip: '适应全部内容',
             visualDensity: VisualDensity.compact,

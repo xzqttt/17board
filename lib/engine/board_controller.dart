@@ -168,6 +168,10 @@ class BoardController extends ChangeNotifier {
   String? _editingItemId;
   String? get editingItemId => _editingItemId;
 
+  int _activeSceneIndex = -1;
+  int get activeSceneIndex => _activeSceneIndex;
+  List<BoardScene> get scenes => List<BoardScene>.unmodifiable(_document.scenes);
+
   BoardItem? get editingItem =>
       _editingItemId == null ? null : _itemById[_editingItemId];
 
@@ -464,6 +468,116 @@ class BoardController extends ChangeNotifier {
     _document.title = trimmed;
     _touchDocument();
     notifyListeners();
+  }
+
+  // ---- Scenes (cross-device viewport bookmarks) ----
+
+  BoardScene addSceneFromViewport(ui.Size viewportSize, {String? title}) {
+    final rect = viewport.visibleWorldRect(viewportSize);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final idx = _document.scenes.length + 1;
+    final scene = BoardScene(
+      id: newId(),
+      title: (title != null && title.trim().isNotEmpty) ? title.trim() : '场景 $idx',
+      left: rect.left,
+      top: rect.top,
+      width: math.max(16.0, rect.width),
+      height: math.max(16.0, rect.height),
+      createdAtMs: now,
+      updatedAtMs: now,
+    );
+    _document.scenes.add(scene);
+    _activeSceneIndex = _document.scenes.length - 1;
+    _touchDocument();
+    notifyListeners();
+    return scene;
+  }
+
+  void updateSceneViewport(String sceneId, ui.Size viewportSize) {
+    final idx = _document.scenes.indexWhere((s) => s.id == sceneId);
+    if (idx < 0) return;
+    final rect = viewport.visibleWorldRect(viewportSize);
+    _document.scenes[idx] = _document.scenes[idx].copyWith(
+      left: rect.left,
+      top: rect.top,
+      width: math.max(16.0, rect.width),
+      height: math.max(16.0, rect.height),
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _touchDocument();
+    notifyListeners();
+  }
+
+  void renameScene(String sceneId, String nextTitle) {
+    final trimmed = nextTitle.trim();
+    if (trimmed.isEmpty) return;
+    final idx = _document.scenes.indexWhere((s) => s.id == sceneId);
+    if (idx < 0) return;
+    _document.scenes[idx] = _document.scenes[idx].copyWith(
+      title: trimmed,
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _touchDocument();
+    notifyListeners();
+  }
+
+  void deleteScene(String sceneId) {
+    final idx = _document.scenes.indexWhere((s) => s.id == sceneId);
+    if (idx < 0) return;
+    _document.scenes.removeAt(idx);
+    if (_document.scenes.isEmpty) {
+      _activeSceneIndex = -1;
+    } else if (_activeSceneIndex >= _document.scenes.length) {
+      _activeSceneIndex = _document.scenes.length - 1;
+    }
+    _touchDocument();
+    notifyListeners();
+  }
+
+  void reorderScene(int oldIndex, int newIndex) {
+    final len = _document.scenes.length;
+    if (oldIndex < 0 || oldIndex >= len || newIndex < 0 || newIndex >= len || oldIndex == newIndex) {
+      return;
+    }
+    final moved = _document.scenes.removeAt(oldIndex);
+    _document.scenes.insert(newIndex, moved);
+    if (_activeSceneIndex == oldIndex) {
+      _activeSceneIndex = newIndex;
+    } else if (oldIndex < _activeSceneIndex && newIndex >= _activeSceneIndex) {
+      _activeSceneIndex--;
+    } else if (oldIndex > _activeSceneIndex && newIndex <= _activeSceneIndex) {
+      _activeSceneIndex++;
+    }
+    _touchDocument();
+    notifyListeners();
+  }
+
+  void setActiveSceneIndex(int index) {
+    if (_document.scenes.isEmpty) {
+      _activeSceneIndex = -1;
+    } else {
+      _activeSceneIndex = index.clamp(0, _document.scenes.length - 1);
+    }
+    notifyListeners();
+  }
+
+  ({ui.Offset pan, double scale}) computeSceneCamera(
+    BoardScene scene,
+    ui.Size viewportSize, {
+    double padding = 32.0,
+  }) {
+    final rect = scene.worldRect;
+    final availW = math.max(1.0, viewportSize.width - padding * 2);
+    final availH = math.max(1.0, viewportSize.height - padding * 2);
+    final contentW = math.max(1.0, rect.width);
+    final contentH = math.max(1.0, rect.height);
+    final targetScale = math
+        .min(availW / contentW, availH / contentH)
+        .clamp(ViewportController.minScale, 4.0);
+    final screenCenter =
+        ui.Offset(viewportSize.width * 0.5, viewportSize.height * 0.5);
+    final targetPan = screenCenter - rect.center * targetScale;
+    return (pan: targetPan, scale: targetScale);
   }
 
   // ---- Ruler ----
@@ -1438,6 +1552,11 @@ class BoardController extends ChangeNotifier {
     ConnectorEndpointStyle? endCap,
     ConnectorEndpointStyle? startCap,
     double? strokeWidth,
+    double? cornerRadius,
+    int? borderColorValue,
+    bool clearBorder = false,
+    bool? shadow,
+    bool resetAspectRatio = false,
   }) {
     if (_selectedItemIds.isEmpty) return;
     final before = <String, BoardItem>{};
@@ -1473,6 +1592,7 @@ class BoardController extends ChangeNotifier {
             fontSize: fontSize,
             bold: bold,
             textAlign: textAlign,
+            cornerRadius: cornerRadius,
             updatedAtMs: now,
             rev: s.rev + 1,
           ),
@@ -1485,7 +1605,28 @@ class BoardController extends ChangeNotifier {
             updatedAtMs: now,
             rev: c.rev + 1,
           ),
-        ImageItem img => img,
+        ImageItem img => () {
+            double nextH = img.height;
+            double nextY = img.y;
+            if (resetAspectRatio && img.originalWidth > 0) {
+              final targetH =
+                  (img.width * img.originalHeight / img.originalWidth)
+                      .clamp(32.0, 6000.0);
+              final centerY = img.y + img.height * 0.5;
+              nextH = targetH;
+              nextY = centerY - targetH * 0.5;
+            }
+            return img.copyWith(
+              y: nextY,
+              height: nextH,
+              cornerRadius: cornerRadius,
+              borderColorValue: borderColorValue,
+              clearBorder: clearBorder,
+              shadow: shadow,
+              updatedAtMs: now,
+              rev: img.rev + 1,
+            );
+          }(),
       };
       if (updated != item) {
         before[item.id] = item;
@@ -2182,6 +2323,7 @@ class BoardController extends ChangeNotifier {
     _clearSelectionInternal();
     cancelActiveStroke();
     _document = nextDoc;
+    _activeSceneIndex = nextDoc.scenes.isEmpty ? -1 : 0;
     _colorValue = nextDoc.darkCanvas ? darkPalette[0] : lightPalette[0];
     viewport.loadFromData(nextDoc.viewport);
     _rebuildIndices();

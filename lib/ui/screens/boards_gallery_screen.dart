@@ -28,14 +28,47 @@ class BoardsGalleryScreen extends StatefulWidget {
 }
 
 class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
+  final TextEditingController _searchController = TextEditingController();
   List<BoardMeta> _boards = const [];
   final Map<String, ({List<Stroke> strokes, List<BoardItem> items})> _previews = {};
   bool _loading = true;
+  bool _starredOnly = false;
+  String _query = '';
+  String _sortBy = 'updated'; // updated | title | created
 
   @override
   void initState() {
     super.initState();
     unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<BoardMeta> get _visibleBoards {
+    final q = _query.trim().toLowerCase();
+    final filtered = _boards.where((m) {
+      if (_starredOnly && !m.starred) return false;
+      if (q.isNotEmpty && !m.title.toLowerCase().contains(q)) return false;
+      return true;
+    }).toList(growable: true);
+    switch (_sortBy) {
+      case 'title':
+        filtered.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      case 'created':
+        filtered.sort((a, b) => b.createdAtMs.compareTo(a.createdAtMs));
+      default:
+        filtered.sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
+    }
+    return filtered;
+  }
+
+  Future<void> _toggleStar(BoardMeta meta) async {
+    await widget.repository.toggleStarBoard(meta.id);
+    await _refresh();
   }
 
   Future<void> _refresh() async {
@@ -233,32 +266,118 @@ class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: 14,
-                mainAxisSpacing: 14,
-                childAspectRatio: 1.05,
-              ),
-              itemCount: _boards.length,
-              itemBuilder: (context, index) {
-                final meta = _boards[index];
-                final isCurrent = meta.id == widget.currentBoardId;
-                final preview = _previews[meta.id] ?? (strokes: const <Stroke>[], items: const <BoardItem>[]);
-                return _BoardCard(
-                  meta: meta,
-                  previewStrokes: preview.strokes,
-                  previewItems: preview.items,
-                  isCurrent: isCurrent,
-                  updatedLabel: _formatTime(meta.updatedAtMs),
-                  onTap: () => _openMeta(meta),
-                  onRename: () => _renameMeta(meta),
-                  onDuplicate: () => _duplicateMeta(meta),
-                  onExport: () => _exportMeta(meta),
-                  onDelete: () => _deleteMeta(meta),
-                );
-              },
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            hintText: '搜索白板名称…',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                            suffixIcon: _query.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _query = '');
+                                    },
+                                  )
+                                : null,
+                            isDense: true,
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilterChip(
+                        label: const Text('收藏'),
+                        selected: _starredOnly,
+                        onSelected: (v) => setState(() => _starredOnly = v),
+                        avatar: Icon(
+                          _starredOnly ? Icons.star_rounded : Icons.star_outline_rounded,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      PopupMenuButton<String>(
+                        tooltip: '排序',
+                        icon: const Icon(Icons.sort_rounded, color: Color(0xFF1C1C1E)),
+                        onSelected: (v) => setState(() => _sortBy = v),
+                        itemBuilder: (context) => [
+                          CheckedPopupMenuItem(
+                            value: 'updated',
+                            checked: _sortBy == 'updated',
+                            child: const Text('最近修改'),
+                          ),
+                          CheckedPopupMenuItem(
+                            value: 'title',
+                            checked: _sortBy == 'title',
+                            child: const Text('按名称'),
+                          ),
+                          CheckedPopupMenuItem(
+                            value: 'created',
+                            checked: _sortBy == 'created',
+                            child: const Text('按创建时间'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: () {
+                    final visible = _visibleBoards;
+                    if (visible.isEmpty) {
+                      return Center(
+                        child: Text(
+                          _starredOnly ? '暂无收藏的白板' : '没有匹配的白板',
+                          style: const TextStyle(color: Color(0xFF8E8E93), fontSize: 14),
+                        ),
+                      );
+                    }
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                        childAspectRatio: 1.05,
+                      ),
+                      itemCount: visible.length,
+                      itemBuilder: (context, index) {
+                        final meta = visible[index];
+                        final isCurrent = meta.id == widget.currentBoardId;
+                        final preview = _previews[meta.id] ??
+                            (strokes: const <Stroke>[], items: const <BoardItem>[]);
+                        return _BoardCard(
+                          meta: meta,
+                          previewStrokes: preview.strokes,
+                          previewItems: preview.items,
+                          isCurrent: isCurrent,
+                          updatedLabel: _formatTime(meta.updatedAtMs),
+                          onTap: () => _openMeta(meta),
+                          onToggleStar: () => _toggleStar(meta),
+                          onRename: () => _renameMeta(meta),
+                          onDuplicate: () => _duplicateMeta(meta),
+                          onExport: () => _exportMeta(meta),
+                          onDelete: () => _deleteMeta(meta),
+                        );
+                      },
+                    );
+                  }(),
+                ),
+              ],
             ),
     );
   }
@@ -272,6 +391,7 @@ class _BoardCard extends StatelessWidget {
     required this.isCurrent,
     required this.updatedLabel,
     required this.onTap,
+    required this.onToggleStar,
     required this.onRename,
     required this.onDuplicate,
     required this.onExport,
@@ -284,6 +404,7 @@ class _BoardCard extends StatelessWidget {
   final bool isCurrent;
   final String updatedLabel;
   final VoidCallback onTap;
+  final VoidCallback onToggleStar;
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
   final VoidCallback onExport;
@@ -311,13 +432,38 @@ class _BoardCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: CustomPaint(
-                  painter: BoardThumbnailPainter(
-                    strokes: previewStrokes,
-                    items: previewItems,
-                    paperStyle: meta.paperStyle,
-                    darkCanvas: meta.darkCanvas,
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CustomPaint(
+                      painter: BoardThumbnailPainter(
+                        strokes: previewStrokes,
+                        items: previewItems,
+                        paperStyle: meta.paperStyle,
+                        darkCanvas: meta.darkCanvas,
+                      ),
+                    ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onToggleStar,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: meta.starred ? 0.14 : 0.06),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            meta.starred ? Icons.star_rounded : Icons.star_outline_rounded,
+                            size: 16,
+                            color: meta.starred ? const Color(0xFFFFB300) : const Color(0xFF6E6E73),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Container(
@@ -345,9 +491,12 @@ class _BoardCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            meta.itemCount > 0
-                                ? '$updatedLabel · ${meta.strokeCount} 笔 · ${meta.itemCount} 对象'
-                                : '$updatedLabel · ${meta.strokeCount} 笔',
+                            [
+                              updatedLabel,
+                              '${meta.strokeCount} 笔',
+                              if (meta.itemCount > 0) '${meta.itemCount} 对象',
+                              if (meta.sceneCount > 0) '${meta.sceneCount} 场景',
+                            ].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

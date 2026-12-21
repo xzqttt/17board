@@ -20,6 +20,7 @@ import '../toolbar/canvas_context_menu.dart';
 import '../toolbar/floating_dock.dart';
 import '../toolbar/frosted_pill.dart';
 import '../toolbar/insert_bar.dart';
+import '../toolbar/scenes_panel.dart';
 import '../toolbar/tool_popover.dart';
 import '../toolbar/top_bar.dart';
 import '../toolbar/zoom_pill.dart';
@@ -45,10 +46,10 @@ class WhiteboardScreen extends StatefulWidget {
   State<WhiteboardScreen> createState() => _WhiteboardScreenState();
 }
 
-enum _PopoverKind { none, toolOptions, palette, shapePicker }
+enum _PopoverKind { none, toolOptions, palette, shapePicker, scenes }
 
 class _WhiteboardScreenState extends State<WhiteboardScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final FocusNode _focusNode = FocusNode(debugLabel: 'whiteboard_shortcuts');
   _PopoverKind _popover = _PopoverKind.none;
   bool _spacePressed = false;
@@ -154,6 +155,54 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
           ? _PopoverKind.none
           : _PopoverKind.shapePicker;
     });
+  }
+
+  void _onToggleScenesPanel() {
+    setState(() {
+      _popover = _popover == _PopoverKind.scenes
+          ? _PopoverKind.none
+          : _PopoverKind.scenes;
+    });
+  }
+
+  void _jumpToScene(int index) {
+    final list = _c.scenes;
+    if (list.isEmpty) return;
+    final wrapped = ((index % list.length) + list.length) % list.length;
+    final scene = list[wrapped];
+    _c.setActiveSceneIndex(wrapped);
+    final cam = _c.computeSceneCamera(scene, MediaQuery.sizeOf(context));
+    _vp.animateTo(cam.pan, cam.scale, this);
+  }
+
+  Future<void> _renameSceneDialog(BoardScene scene) async {
+    final textController = TextEditingController(text: scene.title);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('重命名场景'),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: '输入场景名称'),
+          onSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(textController.text),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (result != null && result.trim().isNotEmpty) {
+      _c.renameScene(scene.id, result);
+    }
   }
 
   Future<void> _insertImage() async {
@@ -367,6 +416,18 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       }
     }
 
+    if (key == LogicalKeyboardKey.pageUp) {
+      if (_c.scenes.isNotEmpty) {
+        _jumpToScene(_c.activeSceneIndex - 1);
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.pageDown) {
+      if (_c.scenes.isNotEmpty) {
+        _jumpToScene(_c.activeSceneIndex + 1);
+        return KeyEventResult.handled;
+      }
+    }
     if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
       if (_c.hasSelection) {
@@ -769,6 +830,31 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                 ),
               ),
 
+            // Scenes drawer popover.
+            if (_popover == _PopoverKind.scenes)
+              Positioned(
+                left: isCompact ? null : 16 + padding.left,
+                right: isCompact ? 16 : null,
+                bottom: (isCompact ? 78 : 66) + padding.bottom,
+                child: ListenableBuilder(
+                  listenable: _c,
+                  builder: (context, _) => ScenesDrawerPopover(
+                    controller: _c,
+                    onCaptureScene: () {
+                      final scene = _c.addSceneFromViewport(size);
+                      _c.showToast('已保存「${scene.title}」');
+                    },
+                    onJumpToScene: (idx) => _jumpToScene(idx),
+                    onRenameScene: (scene) => unawaited(_renameSceneDialog(scene)),
+                    onUpdateScene: (scene) {
+                      _c.updateSceneViewport(scene.id, size);
+                      _c.showToast('已更新「${scene.title}」画面');
+                    },
+                    onClose: _closePopover,
+                  ),
+                ),
+              ),
+
             // Tool / Palette popover above bottom dock.
             if (_popover == _PopoverKind.toolOptions ||
                 _popover == _PopoverKind.palette)
@@ -802,12 +888,14 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                       if (_role == DeviceRole.phone && !_inkTrayOpen) {
                         return PhoneBrowseBar(
                           dark: _c.document.darkCanvas,
+                          sceneCount: _c.scenes.length,
                           onEnterMarkup: () {
                             setState(() => _inkTrayOpen = true);
                             _c.selectTool(CanvasTool.pen);
                           },
                           onQuickInsert: () =>
                               unawaited(_showPhoneQuickInsertSheet()),
+                          onOpenScenes: _onToggleScenesPanel,
                           onFitContent: () => _c.fitContentToViewport(size),
                         );
                       }
@@ -832,6 +920,25 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                 ),
               ),
             ),
+
+            // Bottom-left scenes pill (Pad / PC).
+            if (!isCompact)
+              Positioned(
+                left: 16 + padding.left,
+                bottom: 20 + padding.bottom,
+                child: AutoFadeChrome(
+                  isDrawing: _c.isActivelyDrawing,
+                  child: ListenableBuilder(
+                    listenable: _c,
+                    builder: (context, _) => ScenesNavPill(
+                      controller: _c,
+                      onOpenPanel: _onToggleScenesPanel,
+                      onPrevScene: () => _jumpToScene(_c.activeSceneIndex - 1),
+                      onNextScene: () => _jumpToScene(_c.activeSceneIndex + 1),
+                    ),
+                  ),
+                ),
+              ),
 
             // Bottom-right zoom pill (Pad / PC).
             if (!isCompact)
