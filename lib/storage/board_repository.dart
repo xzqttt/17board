@@ -30,6 +30,10 @@ class BoardRepository {
   String _deviceId = '';
   List<BoardMeta> _cachedMeta = <BoardMeta>[];
 
+  void Function(String boardId)? onBoardSaved;
+  void Function(String boardId)? onBoardDeleted;
+  Future<Uint8List?> Function(String assetHash, String ext)? remoteAssetLoader;
+
   Future<void> _ensureReady() async {
     if (_rootDir != null && _boardsDir != null && _assetsDir != null) return;
     final base = _overrideDir ?? await getApplicationDocumentsDirectory();
@@ -53,6 +57,11 @@ class BoardRepository {
 
   File get _indexFile =>
       File('${_rootDir!.path}${Platform.pathSeparator}$_indexFileName');
+
+  Future<File> syncStateFile() async {
+    await _ensureReady();
+    return File('${_rootDir!.path}${Platform.pathSeparator}sync_state.json');
+  }
 
   File _boardFile(String id) {
     final safeId = _sanitizeId(id);
@@ -191,14 +200,49 @@ class BoardRepository {
     return (hash: hash, relativePath: relative);
   }
 
+  Future<void> writeImageAssetBytes(
+    String hash,
+    String ext,
+    Uint8List bytes,
+  ) async {
+    await _ensureReady();
+    final safeExt = ext.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase();
+    final finalExt = safeExt.isEmpty ? 'png' : safeExt;
+    final file = File('${_assetsDir!.path}${Platform.pathSeparator}$hash.$finalExt');
+    if (file.existsSync()) return;
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    try {
+      await tmp.rename(file.path);
+    } on FileSystemException {
+      if (file.existsSync()) await file.delete();
+      await tmp.rename(file.path);
+    }
+  }
+
   Future<Uint8List?> loadImageAsset(String relativePath) async {
     await _ensureReady();
     final normalized = relativePath.replaceAll('\\', '/');
     if (normalized.isEmpty || normalized.contains('..')) return null;
     final parts = normalized.split('/').where((p) => p.isNotEmpty).toList();
     final full = File('${_rootDir!.path}${Platform.pathSeparator}${parts.join(Platform.pathSeparator)}');
-    if (!full.existsSync()) return null;
-    return full.readAsBytes();
+    if (full.existsSync()) {
+      return full.readAsBytes();
+    }
+    final loader = remoteAssetLoader;
+    if (loader != null) {
+      final m = RegExp(r'^assets/([0-9a-f]{64})\.([a-zA-Z0-9]+)$').firstMatch(normalized);
+      if (m != null) {
+        final hash = m.group(1)!;
+        final ext = m.group(2)!.toLowerCase();
+        final bytes = await loader(hash, ext);
+        if (bytes != null && bytes.isNotEmpty && sha256Hex(bytes) == hash) {
+          await writeImageAssetBytes(hash, ext, bytes);
+          return bytes;
+        }
+      }
+    }
+    return null;
   }
 
   Future<List<BoardMeta>> listBoards() async {
@@ -300,7 +344,7 @@ class BoardRepository {
     return (strokes: strokes, items: items);
   }
 
-  Future<void> saveBoard(BoardDocument doc) async {
+  Future<void> saveBoard(BoardDocument doc, {bool notifySync = true}) async {
     await _ensureReady();
     final file = _boardFile(doc.id);
     if (doc.deviceId.isEmpty && _deviceId.isNotEmpty) {
@@ -322,6 +366,9 @@ class BoardRepository {
     }
     _sortMeta();
     await _saveIndex();
+    if (notifySync) {
+      onBoardSaved?.call(doc.id);
+    }
   }
 
   Future<BoardDocument> duplicateBoard(String sourceId) async {
@@ -395,7 +442,7 @@ class BoardRepository {
     await saveBoard(doc);
   }
 
-  Future<void> deleteBoard(String id) async {
+  Future<void> deleteBoard(String id, {bool notifySync = true}) async {
     await _ensureReady();
     final file = _boardFile(id);
     if (file.existsSync()) {
@@ -406,6 +453,9 @@ class BoardRepository {
       _lastOpenedBoardId = _cachedMeta.isNotEmpty ? _cachedMeta.first.id : null;
     }
     await _saveIndex();
+    if (notifySync) {
+      onBoardDeleted?.call(id);
+    }
   }
 
   Future<BoardDocument> importBoard(BoardDocument imported) async {

@@ -83,8 +83,9 @@ class _InMemoryBoardRepository extends BoardRepository {
   }
 
   @override
-  Future<void> saveBoard(BoardDocument doc) async {
+  Future<void> saveBoard(BoardDocument doc, {bool notifySync = true}) async {
     _store[doc.id] = _cloneDoc(doc);
+    if (notifySync) onBoardSaved?.call(doc.id);
   }
 
   @override
@@ -108,11 +109,12 @@ class _InMemoryBoardRepository extends BoardRepository {
   }
 
   @override
-  Future<void> deleteBoard(String id) async {
+  Future<void> deleteBoard(String id, {bool notifySync = true}) async {
     _store.remove(id);
     if (_lastId == id) {
       _lastId = _store.isNotEmpty ? _store.keys.first : null;
     }
+    if (notifySync) onBoardDeleted?.call(id);
   }
 
   @override

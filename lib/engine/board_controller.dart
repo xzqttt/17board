@@ -10,6 +10,7 @@ import '../models/board_item.dart';
 import '../models/canvas_action.dart';
 import '../models/ruler_state.dart';
 import '../models/stroke.dart';
+import '../storage/board_merger.dart';
 import '../storage/board_repository.dart';
 import 'alignment_guides.dart';
 import 'hit_test.dart';
@@ -190,6 +191,7 @@ class BoardController extends ChangeNotifier {
   Timer? _toastTimer;
   bool _dirty = false;
   bool _disposed = false;
+  BoardDocument? _pendingRemoteDocument;
 
   IncrementalInkSession? _inkSession;
 
@@ -525,6 +527,7 @@ class BoardController extends ChangeNotifier {
     final idx = _document.scenes.indexWhere((s) => s.id == sceneId);
     if (idx < 0) return;
     _document.scenes.removeAt(idx);
+    _document.deletedIds[sceneId] = DateTime.now().millisecondsSinceEpoch;
     if (_document.scenes.isEmpty) {
       _activeSceneIndex = -1;
     } else if (_activeSceneIndex >= _document.scenes.length) {
@@ -656,6 +659,7 @@ class BoardController extends ChangeNotifier {
     activeStrokePath.value = null;
     snappedShapePreview.value = null;
     isActivelyDrawing.value = false;
+    _flushPendingRemoteDocument();
   }
 
   void commitActiveStroke() {
@@ -672,7 +676,10 @@ class BoardController extends ChangeNotifier {
     activeStrokePath.value = null;
     snappedShapePreview.value = null;
     isActivelyDrawing.value = false;
-    if (stroke == null || stroke.points.isEmpty) return;
+    if (stroke == null || stroke.points.isEmpty) {
+      _flushPendingRemoteDocument();
+      return;
+    }
     _document.strokes.add(stroke);
     _strokeById[stroke.id] = stroke;
     _strokeIndex.upsert(stroke.id, stroke.bounds);
@@ -681,6 +688,7 @@ class BoardController extends ChangeNotifier {
     _touchDocument();
     _boardRevision++;
     notifyListeners();
+    _flushPendingRemoteDocument();
   }
 
   void commitRecognizedShape(RecognizedShapeResult result) {
@@ -961,12 +969,14 @@ class BoardController extends ChangeNotifier {
       ImageItem img => img,
     };
     _replaceItem(item, updated, recordUndo: true);
+    _flushPendingRemoteDocument();
   }
 
   void stopEditing() {
     if (_editingItemId == null) return;
     _editingItemId = null;
     notifyListeners();
+    _flushPendingRemoteDocument();
   }
 
   void _replaceItem(
@@ -2122,21 +2132,26 @@ class BoardController extends ChangeNotifier {
   }
 
   void _applyUndo(CanvasAction action) {
+    final now = DateTime.now().millisecondsSinceEpoch;
     switch (action) {
       case AddStrokeAction(:final stroke):
         _document.strokes.removeWhere((s) => s.id == stroke.id);
+        _document.deletedIds[stroke.id] = now;
       case RemoveStrokesAction(:final entries):
         for (final entry in entries) {
           final insertAt = entry.index.clamp(0, _document.strokes.length);
-          _document.strokes.insert(insertAt, entry.stroke);
+          _document.strokes.insert(insertAt, entry.stroke.copyWith(updatedAtMs: now));
           _document.deletedIds.remove(entry.stroke.id);
         }
       case ReplaceStrokesAction(:final before, :final after):
         final afterIds = after.map((s) => s.id).toSet();
         _document.strokes.removeWhere((s) => afterIds.contains(s.id));
+        for (final id in afterIds) {
+          _document.deletedIds[id] = now;
+        }
         for (final entry in before) {
           final insertAt = entry.index.clamp(0, _document.strokes.length);
-          _document.strokes.insert(insertAt, entry.stroke);
+          _document.strokes.insert(insertAt, entry.stroke.copyWith(updatedAtMs: now));
           _document.deletedIds.remove(entry.stroke.id);
         }
       case TransformStrokesAction(:final before):
@@ -2158,6 +2173,9 @@ class BoardController extends ChangeNotifier {
       case AddItemsAction(:final items):
         final ids = items.map((e) => e.id).toSet();
         _document.items.removeWhere((e) => ids.contains(e.id));
+        for (final id in ids) {
+          _document.deletedIds[id] = now;
+        }
       case RemoveItemsAction(:final entries):
         for (final entry in entries) {
           final insertAt = entry.index.clamp(0, _document.items.length);
@@ -2187,24 +2205,43 @@ class BoardController extends ChangeNotifier {
   }
 
   void _applyRedo(CanvasAction action) {
+    final now = DateTime.now().millisecondsSinceEpoch;
     switch (action) {
       case AddStrokeAction(:final stroke):
-        _document.strokes.add(stroke);
+        _document.strokes.add(stroke.copyWith(updatedAtMs: now));
         _document.deletedIds.remove(stroke.id);
       case RemoveStrokesAction(:final entries):
         final ids = entries.map((e) => e.stroke.id).toSet();
         _document.strokes.removeWhere((s) => ids.contains(s.id));
+        for (final id in ids) {
+          _document.deletedIds[id] = now;
+        }
       case ReplaceStrokesAction(:final before, :final after):
         final beforeIds = before.map((e) => e.stroke.id).toSet();
         _document.strokes.removeWhere((s) => beforeIds.contains(s.id));
+        for (final id in beforeIds) {
+          _document.deletedIds[id] = now;
+        }
         _document.strokes.addAll(after);
+        for (final s in after) {
+          _document.deletedIds.remove(s.id);
+        }
       case TransformStrokesAction(:final after):
         _document.strokes = _document.strokes
             .map((s) => after[s.id] ?? s)
             .toList(growable: true);
       case DuplicateStrokesAction(:final added):
         _document.strokes.addAll(added);
-      case ClearBoardAction():
+        for (final s in added) {
+          _document.deletedIds.remove(s.id);
+        }
+      case ClearBoardAction(:final previousStrokes, :final previousItems):
+        for (final s in previousStrokes) {
+          _document.deletedIds[s.id] = now;
+        }
+        for (final item in previousItems) {
+          _document.deletedIds[item.id] = now;
+        }
         _document.strokes.clear();
         _document.items.clear();
       case AddItemsAction(:final items):
@@ -2215,6 +2252,9 @@ class BoardController extends ChangeNotifier {
       case RemoveItemsAction(:final entries):
         final ids = entries.map((e) => e.item.id).toSet();
         _document.items.removeWhere((e) => ids.contains(e.id));
+        for (final id in ids) {
+          _document.deletedIds[id] = now;
+        }
       case UpdateItemsAction(:final after):
         _document.items = _document.items
             .map((e) => after[e.id] ?? e)
@@ -2316,10 +2356,54 @@ class BoardController extends ChangeNotifier {
 
   // ---- Board switching & persistence ----
 
+  void _flushPendingRemoteDocument() {
+    final pending = _pendingRemoteDocument;
+    if (pending == null || isActivelyDrawing.value || _editingItemId != null) {
+      return;
+    }
+    _pendingRemoteDocument = null;
+    applyRemoteDocument(pending);
+  }
+
+  /// Merges a pulled remote board into the live canvas without triggering a push loop.
+  void applyRemoteDocument(BoardDocument remote) {
+    if (_disposed || remote.id != _document.id) return;
+    if (isActivelyDrawing.value || _editingItemId != null) {
+      _pendingRemoteDocument = remote;
+      return;
+    }
+    final merged = BoardMerger.merge(
+      _document,
+      remote,
+      preserveLocalViewport: true,
+    );
+    final changed = BoardMerger.hasContentDifference(_document, merged);
+    merged.viewport = viewport.toData();
+    if (!changed && merged.rev == _document.rev) return;
+
+    _document = merged;
+    if (_document.scenes.isEmpty) {
+      _activeSceneIndex = -1;
+    } else if (_activeSceneIndex >= _document.scenes.length) {
+      _activeSceneIndex = _document.scenes.length - 1;
+    } else if (_activeSceneIndex < 0) {
+      _activeSceneIndex = 0;
+    }
+    _rebuildIndices();
+    _selectedStrokeIds.removeWhere((id) => !_strokeById.containsKey(id));
+    _selectedItemIds.removeWhere((id) => !_itemById.containsKey(id));
+    _recomputeSelectionBounds();
+    if (changed) {
+      _boardRevision++;
+      notifyListeners();
+    }
+  }
+
   Future<void> switchDocument(BoardDocument nextDoc) async {
     await flushSave();
     _undoStack.clear();
     _redoStack.clear();
+    _pendingRemoteDocument = null;
     _clearSelectionInternal();
     cancelActiveStroke();
     _document = nextDoc;

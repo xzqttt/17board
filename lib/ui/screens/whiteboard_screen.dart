@@ -13,6 +13,7 @@ import '../../models/stroke.dart';
 import '../../storage/board_exporter.dart';
 import '../../storage/board_repository.dart';
 import '../../storage/image_cache_manager.dart';
+import '../../storage/sync_coordinator.dart';
 import '../canvas/inline_text_editor.dart';
 import '../canvas/whiteboard_canvas.dart';
 import '../theme/board_theme.dart';
@@ -34,6 +35,7 @@ class WhiteboardScreen extends StatefulWidget {
     this.repository,
     this.deviceRoleOverride,
     this.imageCache,
+    this.syncCoordinator,
   });
 
   final BoardController controller;
@@ -41,6 +43,7 @@ class WhiteboardScreen extends StatefulWidget {
   final BoardRepository? repository;
   final DeviceRole? deviceRoleOverride;
   final ImageCacheManager? imageCache;
+  final SyncCoordinator? syncCoordinator;
 
   @override
   State<WhiteboardScreen> createState() => _WhiteboardScreenState();
@@ -73,6 +76,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
       _imageCache = ImageCacheManager();
       _ownsImageCache = true;
     }
+    widget.syncCoordinator?.imageCache = _imageCache;
   }
 
   @override
@@ -111,6 +115,8 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       unawaited(_c.flushSave());
+    } else if (state == AppLifecycleState.resumed) {
+      widget.syncCoordinator?.onAppResumed();
     }
   }
 
@@ -528,6 +534,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
         builder: (context) => BoardsGalleryScreen(
           repository: repo,
           currentBoardId: _c.document.id,
+          syncCoordinator: widget.syncCoordinator,
           onOpenBoard: (BoardDocument doc) async {
             await _c.switchDocument(doc);
           },
@@ -744,6 +751,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen>
                     onBack: _openGallery,
                     onRename: _renameBoard,
                     onMenuAction: _handleMenuAction,
+                    syncCoordinator: widget.syncCoordinator,
                     centerWidget: showTopInsert
                         ? FreeformInsertBar(
                             controller: _c,

@@ -8,8 +8,10 @@ import '../../models/board_item.dart';
 import '../../models/stroke.dart';
 import '../../storage/board_exporter.dart';
 import '../../storage/board_repository.dart';
+import '../../storage/sync_coordinator.dart';
 import '../canvas/canvas_painters.dart';
 import '../theme/board_theme.dart';
+import '../toolbar/sync_dialog.dart';
 
 class BoardsGalleryScreen extends StatefulWidget {
   const BoardsGalleryScreen({
@@ -17,11 +19,13 @@ class BoardsGalleryScreen extends StatefulWidget {
     required this.repository,
     required this.currentBoardId,
     required this.onOpenBoard,
+    this.syncCoordinator,
   });
 
   final BoardRepository repository;
   final String currentBoardId;
   final Future<void> Function(BoardDocument doc) onOpenBoard;
+  final SyncCoordinator? syncCoordinator;
 
   @override
   State<BoardsGalleryScreen> createState() => _BoardsGalleryScreenState();
@@ -35,15 +39,27 @@ class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
   bool _starredOnly = false;
   String _query = '';
   String _sortBy = 'updated'; // updated | title | created
+  int _lastSeenRemoteRev = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastSeenRemoteRev = widget.syncCoordinator?.remoteRevision ?? 0;
+    widget.syncCoordinator?.addListener(_onSyncChanged);
     unawaited(_refresh());
+  }
+
+  void _onSyncChanged() {
+    final rev = widget.syncCoordinator?.remoteRevision ?? 0;
+    if (rev != _lastSeenRemoteRev) {
+      _lastSeenRemoteRev = rev;
+      unawaited(_refresh());
+    }
   }
 
   @override
   void dispose() {
+    widget.syncCoordinator?.removeListener(_onSyncChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -243,6 +259,12 @@ class _BoardsGalleryScreenState extends State<BoardsGalleryScreen> {
           ),
         ),
         actions: [
+          if (widget.syncCoordinator != null)
+            CloudSyncStatusButton(
+              coordinator: widget.syncCoordinator!,
+              dark: false,
+              onPressed: () => showSyncDialog(context, widget.syncCoordinator!),
+            ),
           IconButton(
             tooltip: '导入 .17board',
             onPressed: _importBoard,

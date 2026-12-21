@@ -33,6 +33,20 @@ class ImageCacheManager extends ChangeNotifier {
     _failed.remove(assetKey);
   }
 
+  void clearFailed(String assetKey) {
+    _failed.remove(assetKey);
+  }
+
+  void notifyImageAvailable([String? assetKey]) {
+    if (_disposed) return;
+    if (assetKey != null) {
+      _failed.remove(assetKey);
+    } else {
+      _failed.clear();
+    }
+    notifyListeners();
+  }
+
   void requestLoad(
     String assetKey,
     Future<Uint8List?> Function() loader,

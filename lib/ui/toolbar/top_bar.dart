@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../engine/board_controller.dart';
 import '../../models/stroke.dart';
+import '../../storage/sync_coordinator.dart';
 import '../theme/board_theme.dart';
 import 'frosted_pill.dart';
+import 'sync_dialog.dart';
 
 enum BoardMenuAction {
   paperDotGrid,
@@ -29,6 +31,8 @@ class TopFloatingBar extends StatelessWidget {
     required this.onRename,
     required this.onMenuAction,
     this.centerWidget,
+    this.syncCoordinator,
+    this.onSyncTap,
   });
 
   final BoardController controller;
@@ -37,6 +41,8 @@ class TopFloatingBar extends StatelessWidget {
   final VoidCallback onRename;
   final ValueChanged<BoardMenuAction> onMenuAction;
   final Widget? centerWidget;
+  final SyncCoordinator? syncCoordinator;
+  final VoidCallback? onSyncTap;
 
   @override
   Widget build(BuildContext context) {
@@ -144,6 +150,14 @@ class TopFloatingBar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (syncCoordinator != null)
+                CloudSyncStatusButton(
+                  coordinator: syncCoordinator!,
+                  dark: dark,
+                  compact: isCompact,
+                  onPressed: onSyncTap ??
+                      () => showSyncDialog(context, syncCoordinator!),
+                ),
               PopupMenuButton<BoardMenuAction>(
                 tooltip: '更多操作',
                 position: PopupMenuPosition.under,

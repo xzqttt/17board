@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'engine/board_controller.dart';
 import 'engine/viewport_controller.dart';
+import 'models/board.dart';
 import 'storage/board_repository.dart';
+import 'storage/sync_coordinator.dart';
 import 'ui/screens/whiteboard_screen.dart';
 import 'ui/theme/board_theme.dart';
 
@@ -31,6 +33,7 @@ class Board17App extends StatefulWidget {
 
 class _Board17AppState extends State<Board17App> {
   late final BoardRepository _repo;
+  SyncCoordinator? _syncCoordinator;
   ViewportController? _viewport;
   BoardController? _controller;
   bool _ownsResources = false;
@@ -57,15 +60,41 @@ class _Board17AppState extends State<Board17App> {
       viewport: vp,
       repository: _repo,
     );
+    final sync = SyncCoordinator(
+      repository: _repo,
+      onRemoteBoardMerged: (BoardDocument merged) {
+        _controller?.applyRemoteDocument(merged);
+      },
+      onRemoteBoardDeleted: (String deletedId) {
+        unawaited(_handleRemoteBoardDeleted(deletedId));
+      },
+    );
+    await sync.initialize();
+    if (!mounted) {
+      sync.dispose();
+      ctrl.dispose();
+      vp.dispose();
+      return;
+    }
     setState(() {
       _viewport = vp;
       _controller = ctrl;
+      _syncCoordinator = sync;
     });
+  }
+
+  Future<void> _handleRemoteBoardDeleted(String deletedId) async {
+    final ctrl = _controller;
+    if (ctrl == null || ctrl.document.id != deletedId) return;
+    final next = await _repo.loadOrCreateInitialBoard();
+    if (!mounted || _controller == null) return;
+    await _controller!.switchDocument(next);
   }
 
   @override
   void dispose() {
     if (_ownsResources) {
+      _syncCoordinator?.dispose();
       _controller?.dispose();
       _viewport?.dispose();
     }
@@ -90,6 +119,7 @@ class _Board17AppState extends State<Board17App> {
               controller: _controller!,
               viewport: _viewport!,
               repository: _repo,
+              syncCoordinator: _syncCoordinator,
             )
           : const Scaffold(
               backgroundColor: BoardTheme.lightCanvasBg,
