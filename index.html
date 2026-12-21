@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en" data-title-zh="17board — 极简跨端 120Hz 手写白板">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>17board — Minimalist cross-platform handwriting whiteboard</title>
+  <meta name="description" data-zh="对标 Apple Freeform 核心手写体验的极简跨端白板：120Hz 双层渲染、压感与侧锋笔锋、智能防误触、局部矢量擦除与无损导出，覆盖手机、平板与电脑。" content="A minimalist cross-platform handwriting whiteboard inspired by Apple Freeform. 120Hz dual-layer ink engine, pressure and tilt dynamics, smart palm rejection, precision vector erasing, and lossless SVG/PDF/PNG exports across mobile, tablet, and desktop.">
+  <meta property="og:title" content="17board — Minimalist cross-platform handwriting whiteboard">
+  <meta property="og:description" content="Just handwriting. Freeform feel, 120Hz ink engine, smart palm rejection, local-first storage across Mobile, Pad, and PC.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://xzqttt.github.io/17board/">
+  <meta name="twitter:card" content="summary">
+  <link rel="canonical" href="https://xzqttt.github.io/17board/">
+  <link rel="icon" href="assets/icon.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/geist.woff2">
+  <link rel="stylesheet" href="site.css">
+  <script src="language.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="pen-nib" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8.5 11.5 11 14l5-5"/></symbol>
+</svg>
+
+<header>
+  <div class="wrap bar">
+    <a href="#top" class="brand"><img src="assets/icon.svg" alt="" width="28" height="28">17board</a>
+    <nav id="links" aria-label="Main">
+      <a href="#highlights"><span lang="en">Highlights</span><span lang="zh">核心亮点</span></a>
+      <a href="#platforms"><span lang="en">Platforms</span><span lang="zh">全端覆盖</span></a>
+      <a href="#features"><span lang="en">Features</span><span lang="zh">功能指南</span></a>
+      <a href="#demo"><span lang="en">Try Ink</span><span lang="zh">在线试写</span></a>
+      <a href="#setup"><span lang="en">Download</span><span lang="zh">下载安装</span></a>
+      <a href="#faq"><span lang="en">FAQ</span><span lang="zh">常见问题</span></a>
+    </nav>
+    <div class="bar-actions">
+      <button id="theme" type="button" aria-label="Toggle theme" aria-pressed="false">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button id="language" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg>
+        <span lang="en">中文</span><span lang="zh">English</span>
+      </button>
+      <button id="menu" type="button" aria-expanded="false" aria-controls="links" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap split">
+      <div class="intro">
+        <div class="badge"><i></i><span id="version">v0.1.0</span><b></b>Mobile · Pad · PC</div>
+        <h1><span lang="en">Just handwriting.<br><em>Freeform feel, everywhere.</em></span><span lang="zh">纯粹手写白板，<br><em>全端如纸般顺手。</em></span></h1>
+        <p><span lang="en">No bloated doc editors or sign-in walls. Open straight into your last infinite canvas with a 120Hz dual-layer ink engine, natural pressure and tilt shading, smart palm rejection, and crisp vector exports.</span><span lang="zh">剥离繁杂文档与账号门槛，启动直达上次的无限画布。120Hz 双层笔迹引擎、压感与侧锋笔锋、智能防误触、矢量局部擦除与无损导出，手机、平板与电脑一套体验。</span></p>
+        <div class="actions">
+          <a href="#setup" class="button primary"><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Get 17board</span><span lang="zh">获取 17board</span><small id="hero-version">v0.1.0</small></a>
+          <a href="#demo" class="button outline" id="try-now"><svg aria-hidden="true"><use href="#pen-nib"/></svg><span lang="en">Try writing live</span><span lang="zh">在线试写</span></a>
+        </div>
+        <div class="telemetry-strip" aria-label="Engine highlights">
+          <span class="tel-item"><span class="tel-dot"></span><span class="tel-val">120Hz</span><span>Impeller</span></span>
+          <span class="tel-sep" aria-hidden="true"></span>
+          <span class="tel-item"><span class="tel-val">0ms</span><span>Raw Listener</span></span>
+          <span class="tel-sep" aria-hidden="true"></span>
+          <span class="tel-item"><span class="tel-val">SVG · PDF · PNG</span></span>
+        </div>
+        <div class="trust"><svg aria-hidden="true"><use href="#shield"/></svg><span lang="en">Zero cloud accounts · Atomic local storage · Open .17board JSON format</span><span lang="zh">零云端账号 · 原子化本地存储 · 开放 .17board 无损矢量格式</span></div>
+      </div>
+
+      <div class="scene" aria-hidden="true">
+        <div class="board-stage">
+          <div class="board-viewport">
+            <svg viewBox="0 0 560 390" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern id="heroDots" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <circle class="mock-dot" cx="12" cy="12" r="1.2"/>
+                </pattern>
+              </defs>
+              <rect class="mock-bg" width="560" height="390"/>
+              <rect width="560" height="390" fill="url(#heroDots)"/>
+              <!-- Hand-drawn architecture sketch -->
+              <rect x="74" y="114" width="128" height="62" rx="14" fill="none" class="mock-ink" stroke-width="2.6" stroke-dasharray="0" opacity="0.88"/>
+              <path d="M98 148 Q120 132 146 146 T178 142" fill="none" class="mock-accent" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M206 145 C238 142, 246 146, 274 145" fill="none" class="mock-ink" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
+              <path d="M264 136 L276 145 L263 154" fill="none" class="mock-ink" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+              <!-- Highlighter wash behind middle note -->
+              <path d="M286 138 Q355 130 432 142" fill="none" stroke="#FFCC00" stroke-width="26" stroke-linecap="round" opacity="0.32"/>
+              <rect x="282" y="114" width="194" height="62" rx="14" fill="none" class="mock-ink" stroke-width="2.4" opacity="0.82"/>
+              <text x="312" y="151" font-family="Geist, system-ui, sans-serif" font-size="16" font-weight="600" class="mock-text">InkEngine 120Hz</text>
+              <!-- Sketch curve -->
+              <path d="M110 250 C170 202, 240 286, 314 232 S422 252, 466 210" fill="none" class="mock-accent" stroke-width="4.2" stroke-linecap="round"/>
+              <path d="M110 278 Q210 264 316 280 T456 268" fill="none" stroke="#FF3B30" stroke-width="2.2" stroke-linecap="round" opacity="0.78"/>
+              <!-- Dashed lasso selection box -->
+              <rect x="268" y="100" width="222" height="90" rx="12" fill="rgba(10,132,255,0.06)" stroke="#0A84FF" stroke-width="1.5" stroke-dasharray="6 5"/>
+              <circle cx="268" cy="100" r="4.5" fill="#fff" stroke="#0A84FF" stroke-width="2"/>
+              <circle cx="490" cy="100" r="4.5" fill="#fff" stroke="#0A84FF" stroke-width="2"/>
+              <circle cx="268" cy="190" r="4.5" fill="#fff" stroke="#0A84FF" stroke-width="2"/>
+              <circle cx="490" cy="190" r="4.5" fill="#fff" stroke="#0A84FF" stroke-width="2"/>
+              <!-- Top frosted bar -->
+              <rect class="mock-pill" x="18" y="16" width="154" height="36" rx="18" stroke-width="0.8"/>
+              <path d="M38 28 L31 34 L38 40" fill="none" class="mock-ink" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <text x="52" y="39" font-family="Geist, system-ui, sans-serif" font-size="13" font-weight="600" class="mock-text">17board · Draft</text>
+              <rect class="mock-pill" x="394" y="16" width="148" height="36" rx="18" stroke-width="0.8"/>
+              <circle cx="424" cy="34" r="3" class="mock-muted"/>
+              <circle cx="458" cy="34" r="10" fill="rgba(10,132,255,0.16)"/>
+              <circle cx="458" cy="34" r="3.5" class="mock-accent-fill"/>
+              <circle cx="492" cy="34" r="2.2" class="mock-muted"/>
+              <circle cx="508" cy="34" r="2.2" class="mock-muted"/>
+              <circle cx="524" cy="34" r="2.2" class="mock-muted"/>
+              <!-- Bottom frosted tool dock -->
+              <rect class="mock-pill" x="108" y="324" width="344" height="48" rx="24" stroke-width="0.8"/>
+              <g transform="translate(144,336)">
+                <path d="M6 26 L6 14 L12 2 L18 14 L18 26 Z" fill="#0A84FF" opacity="0.92"/>
+              </g>
+              <g transform="translate(184,340)">
+                <rect x="6" y="4" width="12" height="20" rx="3" fill="#FF3B30" opacity="0.72"/>
+              </g>
+              <g transform="translate(224,340)">
+                <rect x="5" y="4" width="14" height="20" rx="2" fill="#FFCC00" opacity="0.78"/>
+              </g>
+              <g transform="translate(264,340)">
+                <path d="M7 24 L7 10 L12 2 L17 10 L17 24 Z" fill="#8E8E93" opacity="0.72"/>
+              </g>
+              <g transform="translate(304,340)">
+                <rect x="5" y="6" width="14" height="18" rx="4" fill="#FF8F8A" opacity="0.85"/>
+              </g>
+              <line x1="340" y1="336" x2="340" y2="360" stroke="#8E8E93" stroke-opacity="0.35" stroke-width="1"/>
+              <circle cx="364" cy="348" r="7" class="mock-ink-fill"/>
+              <circle cx="388" cy="348" r="7.5" fill="#0A84FF" stroke="#fff" stroke-width="1.5"/>
+              <circle cx="412" cy="348" r="7" fill="#FF3B30"/>
+              <circle cx="436" cy="348" r="7" fill="#0F9D8A"/>
+              <!-- Zoom pill -->
+              <rect class="mock-pill" x="478" y="332" width="64" height="32" rx="16" stroke-width="0.8"/>
+              <text x="494" y="352" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" class="mock-text">100%</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap block band" id="highlights">
+    <div class="label"><span lang="en">Engineering Architecture</span><span lang="zh">核心架构亮点</span></div>
+    <h2><span lang="en">Built for crisp, zero-lag handwriting.</span><span lang="zh">只为一件事：低延迟、如纸般的书写手感。</span></h2>
+    <p class="lead"><span lang="en">Every layer stays focused on direct ink responsiveness, predictable geometry, and clean cross-device ergonomics.</span><span lang="zh">去掉所有与手写无关的噪音，把性能与细节全部投入跟手笔迹、防误触与跨端一致性。</span></p>
+    <div class="highlights-grid">
+      <article class="card">
+        <span class="card-tag">01 · INK ENGINE</span>
+        <h3><span lang="en">Variable-Width Bézier Ink</span><span lang="zh">可变宽贝塞尔笔锋引擎</span></h3>
+        <p><span lang="en">EMA streamline smoothing, dual pressure-and-velocity dynamics, natural start/end tapers, pencil tilt shading, and deterministic graphite grain.</span><span lang="zh">EMA 轨迹平滑、真实压感与逆速度双引擎、起收笔锋、铅笔侧锋倾斜阴影与确定性石墨颗粒，放大到 800% 依旧顺滑。</span></p>
+      </article>
+      <article class="card">
+        <span class="card-tag">02 · 120HZ LAYER</span>
+        <h3><span lang="en">Dual-Layer Isolation</span><span lang="zh">120Hz 双层隔离渲染</span></h3>
+        <p><span lang="en">Committed strokes stay cached inside a static RepaintBoundary with viewport culling while active strokes paint via isolated ValueNotifiers.</span><span lang="zh">静态笔迹层视口裁剪与不可变轮廓缓存，活跃笔迹通过独立 ValueNotifier 刷新，书写期间主界面零 Widget 重建。</span></p>
+      </article>
+      <article class="card">
+        <span class="card-tag">03 · PALM REJECT</span>
+        <h3><span lang="en">Smart Anti-Mistouch</span><span lang="zh">智能防误触与防脏点</span></h3>
+        <p><span lang="en">Auto-locks single-finger pan on first stylus contact, filters large palm touches, and silently cancels provisional finger strokes within 120ms when pinching.</span><span lang="zh">首次检出手写笔自动开启防误触（单指平移、掌触过滤），手指书写模式下 120ms 内双指捏合静默取消暂定笔迹不留脏点。</span></p>
+      </article>
+      <article class="card">
+        <span class="card-tag">04 · PRECISION ERASE</span>
+        <h3><span lang="en">Vector Split &amp; Lasso</span><span lang="zh">矢量局部擦除与套索</span></h3>
+        <p><span lang="en">Split long segments cleanly right where the eraser circle crosses them, undo an entire drag in one step, and move, scale, recolor, or duplicate lasso selections.</span><span lang="zh">局部橡皮精准切分穿过圆心的长线段，整次拖动合并单步撤销；套索射线法圈选支持移动、四角缩放、改色、复制与删除。</span></p>
+      </article>
+      <article class="card">
+        <span class="card-tag">05 · MINIMAL UI</span>
+        <h3><span lang="en">95%+ Pure Canvas</span><span lang="zh">95%+ 纯画布极简交互</span></h3>
+        <p><span lang="en">Frosted floating capsules gently fade to 28% opacity while you draw. Launch straight back into your last board with zero onboarding barriers.</span><span lang="zh">毛玻璃悬浮胶囊在落笔瞬间自动淡化至 28% 不透明度，启动半秒直达上次画板，零弹窗打扰。</span></p>
+      </article>
+      <article class="card">
+        <span class="card-tag">06 · LOCAL FIRST</span>
+        <h3><span lang="en">Atomic Save &amp; Exports</span><span lang="zh">本地优先与多格式导出</span></h3>
+        <p><span lang="en">Atomic temp-then-rename JSON storage preserves pressure and tilt fields, ready for sync. Export lossless SVG, vector PDF, 2x PNG, or .17board files.</span><span lang="zh">先写临时文件再原子替换，完整保留压感与倾斜数据（已为二期云同步预留字段），支持 PNG / 矢量 SVG / 矢量 PDF / .17board 导出。</span></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="integrations" id="platforms">
+    <div class="wrap platforms-section">
+      <div class="label"><span lang="en">Cross-Platform Coverage</span><span lang="zh">全端覆盖</span></div>
+      <h2><span lang="en">One handwriting engine across Mobile, Pad, and PC.</span><span lang="zh">同一套手写内核，贯通手机、平板与电脑。</span></h2>
+      <div class="platforms-grid">
+        <div class="platform-card">
+          <div class="platform-badge"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+          <div class="platform-meta">
+            <strong>iPadOS &amp; iOS</strong>
+            <span><span lang="en">120Hz ProMotion enabled, Apple Pencil pressure &amp; tilt, inverted/side-button eraser, Files integration.</span><span lang="zh">开启 120Hz ProMotion，原生支持 Apple Pencil 压感/侧锋与文件 App 互通。</span></span>
+            <span class="status-chip"><span lang="en">iOS Build Verified</span><span lang="zh">已完成无签名编译</span></span>
+          </div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-badge"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div>
+          <div class="platform-meta">
+            <strong>Android Phone &amp; Pad</strong>
+            <span><span lang="en">Standalone APK ready to install. S-Pen side button erasing, 2-finger undo, 3-finger redo, compact mobile dock.</span><span lang="zh">提供独立 APK 直装包，兼容 S-Pen 侧键橡皮、双指撤销/三指重做与小屏折叠色板。</span></span>
+            <span class="status-chip"><span lang="en">APK Ready</span><span lang="zh">v0.1.0 安装包就绪</span></span>
+          </div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-badge"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+          <div class="platform-meta">
+            <strong>macOS</strong>
+            <span><span lang="en">Native sandboxed app with trackpad pan/pinch, cursor-anchored wheel zoom, Space pan, and full shortcuts.</span><span lang="zh">原生桌面应用，支持触控板双指平移捏合、滚轮定点缩放、Space 抓手与全套快捷键。</span></span>
+            <span class="status-chip"><span lang="en">macOS App Ready</span><span lang="zh">v0.1.0 ZIP 就绪</span></span>
+          </div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-badge"><svg viewBox="0 0 24 24"><path d="M3 5l8-1v8H3zM13 3.7L21 2.5V12h-8zM3 13h8v7l-8-1zM13 13h8v8.5l-8-1.2z"/></svg></div>
+          <div class="platform-meta">
+            <strong>Windows</strong>
+            <span><span lang="en">Flutter desktop runner configured with title 17board, mouse wheel zoom, Space/right-click panning, and file picker.</span><span lang="zh">已生成原生 Windows 工程，支持鼠标滚轮、右键/Space 抓手平移与系统文件导出。</span></span>
+            <span class="status-chip pending"><span lang="en">Build on Windows</span><span lang="zh">待 Windows 环境构建</span></span>
+          </div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-badge"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+          <div class="platform-meta">
+            <strong>Web Sandbox</strong>
+            <span><span lang="en">Try the midpoint-Bézier ink algorithm directly below with no installation required.</span><span lang="zh">本页下方内置同源算法试写画布，零安装即刻感受压感/速度笔锋与导出 SVG。</span></span>
+            <span class="status-chip"><span lang="en">Live Below</span><span lang="zh">本页即刻体验</span></span>
+          </div>
+        </div>
+        <div class="platform-card">
+          <div class="platform-badge"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div>
+          <div class="platform-meta">
+            <strong>.17board Open Format</strong>
+            <span><span lang="en">Compact positional point arrays keep files small while preserving pressure, tilt, theme, and viewport across devices.</span><span lang="zh">紧凑数组序列化压感与倾斜信息，跨设备无损导入/导出，方便后续接入云端同步。</span></span>
+            <span class="status-chip"><span lang="en">Schema v1</span><span lang="zh">格式规范 v1</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap block two band" id="features">
+    <div class="finder">
+      <div class="label"><span lang="en">Feature guide</span><span lang="zh">功能指南</span></div>
+      <h2><span lang="en">Everything needed for writing, nothing extra.</span><span lang="zh">写画所需一应俱全，多余一概不做。</span></h2>
+      <p><span lang="en">Filter by capability group or search keywords to explore every implemented feature in 17board v0.1.0.</span><span lang="zh">按模块或关键词筛选，查看 17board v0.1.0 已全部落地的核心能力。</span></p>
+      <div id="feature-tools" hidden>
+        <label class="find-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="find-feature" type="search" autocomplete="off">
+        </label>
+        <div class="topics">
+          <button data-topic="all" aria-pressed="true"><span lang="en">All</span><span lang="zh">全部</span></button>
+          <button data-topic="ink" aria-pressed="false"><span lang="en">Ink</span><span lang="zh">笔迹</span></button>
+          <button data-topic="gestures" aria-pressed="false"><span lang="en">Gestures</span><span lang="zh">手势</span></button>
+          <button data-topic="tools" aria-pressed="false"><span lang="en">Tools</span><span lang="zh">工具</span></button>
+          <button data-topic="export" aria-pressed="false"><span lang="en">Export</span><span lang="zh">导出</span></button>
+          <button data-topic="shortcuts" aria-pressed="false"><span lang="en">Shortcuts</span><span lang="zh">快捷键</span></button>
+        </div>
+        <div id="feature-count" role="status"></div>
+      </div>
+    </div>
+
+    <div class="catalog">
+      <details id="feature-ink" data-group="ink">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          <span><span lang="en">Ink engine &amp; brush physics</span><span lang="zh">笔迹引擎与笔刷物理</span><small><span lang="en">lib/engine/ink_engine.dart</span><span lang="zh">钢笔 · 马克笔 · 荧光笔 · 铅笔</span></small></span>
+        </summary>
+        <dl>
+          <div>
+            <dt><span lang="en">EMA streamline smoothing</span><span lang="zh">EMA 轨迹平滑</span></dt>
+            <dd><span lang="en">Filters jitter while keeping endpoints anchored so strokes end cleanly where your nib lifts.</span><span lang="zh">抑制抖动并锚定起止端点，抬笔不“缩水”，快写连笔依旧流畅。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Pressure + velocity dual mode</span><span lang="zh">真实压感 + 逆速度双引擎</span></dt>
+            <dd><span lang="en">Uses real stylus pressure curves when detected; falls back to inverse velocity width for fingers and mice.</span><span lang="zh">有手写笔压感变化时优先按真实压感曲线出粗细；手指与鼠标自动切换逆速度模拟（慢粗快细）。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Start &amp; end tapering</span><span lang="zh">自然起收笔锋</span></dt>
+            <dd><span lang="en">Smoothstep tapering on pen and pencil tips eliminates blunt caps on quick notes and signatures.</span><span lang="zh">钢笔与铅笔在起笔前 12%、收笔末 16% 弧长平滑收尖，落笔签名自然利落。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Pencil tilt &amp; graphite grain</span><span lang="zh">铅笔侧锋与确定性颗粒</span></dt>
+            <dd><span lang="en">Angling a stylus widens the stroke and dims opacity softly, using seeded deterministic grain that never flickers when zooming.</span><span lang="zh">倾斜角超过 0.35 rad 自动加宽铺调；石墨颗粒采用确定性哈希扰动，缩放时不抖动闪烁。</span></dd>
+          </div>
+        </dl>
+      </details>
+
+      <details id="feature-gestures" data-group="gestures">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-1.5-1.5a2 2 0 0 0-2.8 2.8L7 20.6A4 4 0 0 0 9.8 22H16a4 4 0 0 0 4-4v-5a2 2 0 0 0-2-2z"/></svg>
+          <span><span lang="en">Palm rejection &amp; multi-touch</span><span lang="zh">智能防误触与多指手势</span><small><span lang="en">Raw Listener · zero touch-slop</span><span lang="zh">零延迟输入 · 防脏点</span></small></span>
+        </summary>
+        <dl>
+          <div>
+            <dt><span lang="en">Auto stylus-only mode</span><span lang="zh">手写笔自动防误触</span></dt>
+            <dd><span lang="en">First stylus event automatically switches touch to single-finger pan and two-finger zoom, with a one-tap toggle in the top bar.</span><span lang="zh">首次检测到手写笔自动开启防误触（单指平移、掌触过滤），右上角随时一键切回手指书写。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Anti-dot pinch transition</span><span lang="zh">双指捏合静默取消暂定笔迹</span></dt>
+            <dd><span lang="en">In finger mode, a second finger arriving within 120ms cancels the provisional stroke cleanly—zero stray dots.</span><span lang="zh">手机手指书写时，若 120ms 内第二根手指落下，立即静默取消暂定笔迹并转入缩放平移。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Two/three-finger quick undo</span><span lang="zh">双指撤销 / 三指重做</span></dt>
+            <dd><span lang="en">Quick taps undo or redo with light haptic feedback directly on the canvas.</span><span lang="zh">轻点两指撤销、轻点三指重做，伴随轻触觉反馈，书写手位不离画布。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Inverted stylus &amp; side button</span><span lang="zh">笔尾与侧键临时橡皮</span></dt>
+            <dd><span lang="en">Flipping the stylus or holding the secondary stylus button temporarily erases and restores your pen on lift.</span><span lang="zh">检测到倒置笔尾或按住手写笔侧键时临时切换橡皮擦，抬笔自动恢复当前画笔。</span></dd>
+          </div>
+        </dl>
+      </details>
+
+      <details id="feature-tools" data-group="tools">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h16M14 4l6 6-9 9H5v-6z"/></svg>
+          <span><span lang="en">Eraser, lasso &amp; tool dock</span><span lang="zh">橡皮擦、套索与悬浮工具坞</span><small><span lang="en">Tap active tool for options</span><span lang="zh">再点当前工具调粗细/模式</span></small></span>
+        </summary>
+        <dl>
+          <div>
+            <dt><span lang="en">Precision vector splitting</span><span lang="zh">局部矢量切分擦除</span></dt>
+            <dd><span lang="en">Slices long segments accurately along circle intersections into clean sub-strokes on infinite canvases.</span><span lang="zh">基于线段-圆交点精确裁切穿过橡皮圆的长笔迹，生成独立合法子笔迹，兼容任意底纸与缩放。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Coalesced single-step undo</span><span lang="zh">整次擦除合并单步撤销</span></dt>
+            <dd><span lang="en">Erasing across multiple strokes in one drag reverts atomically with a single Undo tap.</span><span lang="zh">连续拖动擦断多条笔迹后，只需点一次撤销即可完整还原原始笔迹。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Lasso transform &amp; recolor</span><span lang="zh">套索圈选编辑</span></dt>
+            <dd><span lang="en">Select by ray-casting loop, drag to move, pull corner handles to resize, recolor, duplicate, or delete in one pill.</span><span lang="zh">射线法精准圈选，支持拖动移动、四角缩放、快速改色、复制与删除。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Smart ink color switch</span><span lang="zh">橡皮选色自动回笔</span></dt>
+            <dd><span lang="en">Picking a color while using the eraser returns straight to your last pen, and light/dark canvas swaps pure black/white automatically.</span><span lang="zh">橡皮状态下点选颜色自动切回上次画笔；切换浅/深画布时自动反转纯黑/纯白墨水避免隐形笔迹。</span></dd>
+          </div>
+        </dl>
+      </details>
+
+      <details id="feature-canvas" data-group="tools">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+          <span><span lang="en">Infinite canvas &amp; gallery</span><span lang="zh">无限画布与画板管理</span><small><span lang="en">Dot · Grid · Ruled · Blank</span><span lang="zh">点阵 / 方格 / 横线 / 空白</span></small></span>
+        </summary>
+        <dl>
+          <div>
+            <dt><span lang="en">Adaptive LOD paper styles</span><span lang="zh">自适应缩放底纸</span></dt>
+            <dd><span lang="en">Dot grid, square grid, ruled lines, and blank canvas auto-adjust step spacing between 0.15x and 8.0x zoom.</span><span lang="zh">支持点阵、方格、横线、空白四种底纸，0.15x–8.0x 缩放自动调整网格密度不杂乱。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Light paper &amp; dark studio</span><span lang="zh">浅色纸感与深色画布</span></dt>
+            <dd><span lang="en">Switch between warm white #FBFBFD and deep #141518 with multiply/srcOver highlighter adaptation.</span><span lang="zh">微暖纸白 #FBFBFD 与深邃 #141518 一键切换，荧光笔同步适配正片叠底与暗色透亮模式。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Auto-fade frosted chrome</span><span lang="zh">书写自动淡出控件</span></dt>
+            <dd><span lang="en">Top bar, dock, and zoom pill smoothly dim during active strokes so nothing distracts your eye.</span><span lang="zh">落笔书写瞬间所有悬浮条平滑降至 28% 透明度并禁用误触，抬笔即刻恢复。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Vector thumbnail gallery</span><span lang="zh">矢量缩略图画板网格</span></dt>
+            <dd><span lang="en">Previews up to 200 real vector strokes per card with zero stored bitmap bloat; create, rename, duplicate, or delete cleanly.</span><span lang="zh">卡片实时用矢量轮廓渲染真实预览（零位图体积），支持新建、重命名、复制、导出与删除。</span></dd>
+          </div>
+        </dl>
+      </details>
+
+      <details id="feature-export" data-group="export">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <span><span lang="en">Storage &amp; lossless exports</span><span lang="zh">原子持久化与多格式导出</span><small><span lang="en">PNG · SVG · PDF · .17board</span><span lang="zh">全链路本地无损</span></small></span>
+        </summary>
+        <dl>
+          <div>
+            <dt><span lang="en">Atomic local JSON writes</span><span lang="zh">原子写入防损坏</span></dt>
+            <dd><span lang="en">Writes to a .tmp file and renames atomically with auto index rebuild on recovery; debounced 800ms plus lifecycle flush.</span><span lang="zh">先写 .tmp 再原子 rename，索引损坏自动扫描恢复；800ms 防抖自动保存并在切后台时立即落盘。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">OOM-safe 2x PNG export</span><span lang="zh">高 DPI PNG（≤4096px）</span></dt>
+            <dd><span lang="en">Renders paper background and crisp strokes at 2x scale while clamping the longest edge to 4096px.</span><span lang="zh">含当前底纸样式按 2x 导出，并严格限制最大边长 ≤4096px 防止超大白板内存溢出。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Vector SVG &amp; PDF</span><span lang="zh">无损矢量 SVG 与 PDF</span></dt>
+            <dd><span lang="en">Exports the exact midpoint quadratic Bézier outlines (degree-elevated to cubic for PDF) for sharp infinite zoom and printing.</span><span lang="zh">直接复用屏幕二次中点贝塞尔轮廓（PDF 自动精确升阶为三次贝塞尔），打印与放大零锯齿。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">.17board cross-device file</span><span lang="zh">.17board 无损导入导出</span></dt>
+            <dd><span lang="en">Round-trips strokes, pressure, tilt, theme, and viewport data through desktop save dialogs or mobile system share sheets.</span><span lang="zh">完整保留压感、倾斜、底纸与视口，桌面端调系统保存框，移动端调系统分享/隔空投送。</span></dd>
+          </div>
+        </dl>
+      </details>
+
+      <details id="feature-shortcuts" data-group="shortcuts">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
+          <span><span lang="en">Desktop shortcuts &amp; trackpad</span><span lang="zh">桌面快捷键与触控板</span><small><span lang="en">macOS · Windows</span><span lang="zh">键鼠效率闭环</span></small></span>
+        </summary>
+        <dl>
+          <div>
+            <dt><span lang="en">Tool switching keys</span><span lang="zh">单键切工具</span></dt>
+            <dd><span lang="en">Press 1 Pen, 2 Marker, 3 Highlighter, 4 Pencil, E Eraser, or L Lasso.</span><span lang="zh">1 钢笔、2 马克笔、3 荧光笔、4 铅笔、E 橡皮擦、L 套索。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Undo, redo &amp; delete</span><span lang="zh">撤销、重做与删除</span></dt>
+            <dd><span lang="en">Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z or Y redo, Delete/Backspace removes selection, Esc clears selection.</span><span lang="zh">Cmd/Ctrl+Z 撤销，Cmd/Ctrl+Shift+Z 或 Y 重做，Delete/Backspace 删除套索选中，Esc 取消选中。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Cursor-anchored zoom</span><span lang="zh">围绕光标定点缩放</span></dt>
+            <dd><span lang="en">Scroll wheel or trackpad pinch zooms right at the cursor; Cmd/Ctrl+0 fits all strokes, +/- steps zoom.</span><span lang="zh">滚轮与触控板捏合围绕光标缩放；Cmd/Ctrl+0 适应全部内容，Cmd/Ctrl+=/- 步进缩放。</span></dd>
+          </div>
+          <div>
+            <dt><span lang="en">Instant grabber panning</span><span lang="zh">临时抓手平移</span></dt>
+            <dd><span lang="en">Hold Space + left drag, right/middle drag, or two-finger trackpad scroll to pan smoothly anywhere.</span><span lang="zh">按住 Space + 左键拖动、右键/中键拖动或触控板双指滚动即可丝滑平移无限画布。</span></dd>
+          </div>
+        </dl>
+      </details>
+
+      <p id="no-results" hidden><span lang="en">No matching features. Try “pressure”, “lasso”, or “SVG”.</span><span lang="zh">没有匹配项。试试「压感」「套索」或「SVG」。</span></p>
+    </div>
+  </section>
+
+  <section id="demo">
+    <div class="wrap block sandbox-layout">
+      <div class="sandbox-frame">
+        <div class="sandbox-canvas-wrap">
+          <canvas id="demo-canvas" aria-label="Interactive 17board handwriting sandbox"></canvas>
+          <div class="sandbox-readout" id="sandbox-readout">1 stroke · Pen</div>
+        </div>
+        <div class="sandbox-dock" role="toolbar" aria-label="Drawing tools">
+          <div class="dock-group">
+            <button type="button" class="tool-btn" data-tool="pen" aria-pressed="true"><span lang="en">Pen</span><span lang="zh">钢笔</span></button>
+            <button type="button" class="tool-btn" data-tool="marker" aria-pressed="false"><span lang="en">Marker</span><span lang="zh">马克笔</span></button>
+            <button type="button" class="tool-btn" data-tool="highlighter" aria-pressed="false"><span lang="en">Highlight</span><span lang="zh">荧光笔</span></button>
+            <button type="button" class="tool-btn" data-tool="pencil" aria-pressed="false"><span lang="en">Pencil</span><span lang="zh">铅笔</span></button>
+            <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false"><span lang="en">Eraser</span><span lang="zh">橡皮</span></button>
+          </div>
+          <div class="dock-group" id="swatch-group">
+            <button type="button" class="swatch-btn" data-color="ink" aria-label="Ink color" aria-pressed="true"><span class="swatch-dot" style="background:#1c1c1e"></span></button>
+            <button type="button" class="swatch-btn" data-color="#0A84FF" aria-label="Blue" aria-pressed="false"><span class="swatch-dot" style="background:#0A84FF"></span></button>
+            <button type="button" class="swatch-btn" data-color="#FF3B30" aria-label="Red" aria-pressed="false"><span class="swatch-dot" style="background:#FF3B30"></span></button>
+            <button type="button" class="swatch-btn" data-color="#0F9D8A" aria-label="Teal" aria-pressed="false"><span class="swatch-dot" style="background:#0F9D8A"></span></button>
+            <button type="button" class="swatch-btn" data-color="#FFCC00" aria-label="Yellow" aria-pressed="false"><span class="swatch-dot" style="background:#FFCC00"></span></button>
+          </div>
+          <div class="dock-group">
+            <button type="button" class="tool-btn" id="sandbox-undo"><span lang="en">Undo</span><span lang="zh">撤销</span></button>
+            <button type="button" class="tool-btn" id="sandbox-clear"><span lang="en">Clear</span><span lang="zh">清空</span></button>
+            <button type="button" class="tool-btn" id="sandbox-svg"><span lang="en">SVG</span><span lang="zh">导出SVG</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="label"><span lang="en">Live Ink Sandbox</span><span lang="zh">在线试写</span></div>
+        <h2><span lang="en">Feel the curve before installing.</span><span lang="zh">不用装包，先写两笔试手感。</span></h2>
+        <p class="lead"><span lang="en">This embedded canvas runs the same EMA smoothing, pressure/velocity width dynamics, start/end tapers, and midpoint quadratic Bézier outlines used inside 17board.</span><span lang="zh">这块画布内嵌了与 17board 同源的 EMA 平滑、压感/速度动态笔宽、起收笔锋与二次中点贝塞尔轮廓算法，直接支持触控、鼠标及手写笔压感。</span></p>
+        <div class="chapters">
+          <button type="button" data-preset="pen" aria-current="step"><time>01</time><span lang="en">Pen · Dynamic velocity &amp; taper</span><span lang="zh">钢笔 · 动态笔锋与收尖</span></button>
+          <button type="button" data-preset="highlighter"><time>02</time><span lang="en">Highlighter · Multiply overlay</span><span lang="zh">荧光笔 · 正片叠底高亮</span></button>
+          <button type="button" data-preset="pencil"><time>03</time><span lang="en">Pencil · Soft graphite texture</span><span lang="zh">铅笔 · 细腻石墨质感</span></button>
+          <button type="button" data-preset="paper"><time>04</time><span lang="en">Cycle paper (Dot / Grid / Ruled / Blank)</span><span lang="zh">切换底纸（点阵 / 方格 / 横线 / 空白）</span></button>
+        </div>
+        <p class="sandbox-hint"><span lang="en">Tip: Try drawing fast vs. slow, or export your sketch as lossless SVG.</span><span lang="zh">提示：试试快划与慢写的粗细变化，或点「导出SVG」保存你的矢量草图。</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap block two" id="setup">
+    <div>
+      <div class="label"><span lang="en">Download &amp; build</span><span lang="zh">下载与安装</span></div>
+      <h2><span lang="en">Install 17board v0.1.0.</span><span lang="zh">获取 17board v0.1.0。</span></h2>
+      <p><span lang="en">Prebuilt release packages for Android and macOS are delivered in verified chunks with SHA-256 checksums from <code>manifest.json</code>. iOS/iPadOS compiles cleanly with Xcode 27.2.</span><span lang="zh">Android 与 macOS 安装包通过分片并发下载并按 <code>manifest.json</code> 自动校验 SHA-256；iOS / iPadOS 已通过无签名 Release 编译，Windows 工程已就绪。</span></p>
+    </div>
+
+    <div class="rows">
+      <article>
+        <h3><span lang="en">1. Android Phone &amp; Pad (.apk)</span><span lang="zh">1. Android 手机 / 平板安装包 (.apk)</span></h3>
+        <p>Android 8+ · Universal Release <span id="android-meta"></span></p>
+        <div class="dl-actions">
+          <button class="button primary" type="button" id="download-android" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download Android APK</span><span lang="zh">下载 Android APK</span></button>
+        </div>
+        <progress id="progress-android" hidden value="0" max="100"></progress>
+        <div id="status-android" class="dl-status" role="status"></div>
+        <details class="disclosure-box" id="hash-android" hidden><summary>SHA-256 (Android APK)</summary><code></code></details>
+        <details class="disclosure-box" id="release-notes" hidden><summary><span lang="en">Latest release notes (manifest)</span><span lang="zh">最新更新日志（来自发布清单）</span></summary><div id="release-notes-body"></div></details>
+      </article>
+
+      <article>
+        <h3><span lang="en">2. macOS Desktop (.zip)</span><span lang="zh">2. macOS 桌面安装包 (.zip)</span></h3>
+        <p>macOS · Native Release App <span id="macos-meta"></span></p>
+        <div class="dl-actions">
+          <button class="button outline" type="button" id="download-macos" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span lang="en">Download macOS App</span><span lang="zh">下载 macOS 安装包</span></button>
+        </div>
+        <progress id="progress-macos" hidden value="0" max="100"></progress>
+        <div id="status-macos" class="dl-status" role="status"></div>
+        <details class="disclosure-box" id="hash-macos" hidden><summary>SHA-256 (macOS ZIP)</summary><code></code></details>
+        <p><span lang="en">Unzip and move <code>17board.app</code> into Applications. Note: unsigned builds may require right-click → Open on first launch.</span><span lang="zh">解压后将 <code>17board.app</code> 拖入「应用程序」；未签名版本如遇 Gatekeeper 提示，首次右键 → 打开即可。</span></p>
+      </article>
+
+      <article>
+        <h3><span lang="en">3. iOS / iPadOS &amp; Windows from source</span><span lang="zh">3. iOS / iPadOS 真机运行与 Windows 构建</span></h3>
+        <p><span lang="en">iOS / iPadOS Release build is verified (<code>Runner.app</code> 17.0 MB, <code>--no-codesign</code>). Run directly onto a connected device with your Apple signing profile:</span><span lang="zh">iOS / iPadOS 已通过无签名 Release 编译（<code>Runner.app</code> 17.0 MB），连接 iPhone / iPad 后直接执行以下命令签名安装：</span></p>
+        <div class="shell">
+          <div>Terminal<button id="copy" type="button"><span lang="en">Copy</span><span lang="zh">复制</span></button></div>
+          <pre id="commands" tabindex="0">git clone https://github.com/xzqttt/17board.git
+cd 17board
+flutter pub get
+flutter run --release -d &lt;device_id&gt;
+# Windows host:
+flutter build windows --release</pre>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap block two" id="faq">
+    <h2><span lang="en">Frequently asked questions</span><span lang="zh">常见问题</span></h2>
+    <div>
+      <details><summary><span lang="en">Does 17board require an account or internet?</span><span lang="zh">需要注册账号或联网吗？</span></summary>
+        <p><span lang="en">No. 17board is 100% local-first with zero login walls, analytics, or cloud dependencies. Every board saves atomically on your device in the open <code>.17board</code> JSON format.</span><span lang="zh">完全不需要。17board 坚持本地优先，零账号、零统计、零云端依赖，所有白板均以开放 <code>.17board</code> JSON 格式原子写入设备本地。</span></p></details>
+      <details><summary><span lang="en">How does it compare with Apple Freeform?</span><span lang="zh">和苹果无边记（Freeform）有什么区别？</span></summary>
+        <p><span lang="en">Freeform is Apple-only and includes heavy collaboration and object widgets. 17board trims everything back to pure handwriting with a responsive 120Hz cross-platform engine covering Android, Windows, macOS, iOS, and iPadOS.</span><span lang="zh">Freeform 仅限苹果生态且附带较多协作组件；17board 做彻底减法，只保留纯粹手写体验，并用 120Hz 跨端引擎覆盖手机、安卓平板、iPad、Mac 与 Windows。</span></p></details>
+      <details><summary><span lang="en">Does it support Apple Pencil and S-Pen pressure?</span><span lang="zh">支持 Apple Pencil 和 S-Pen 压感吗？</span></summary>
+        <p><span lang="en">Yes. Stylus pressure and tilt flow straight from raw <code>PointerEvent</code> data into the ink engine, and inverted tips or side buttons switch to the eraser temporarily. When no stylus is present, speed-based dynamics simulate natural line weight.</span><span lang="zh">支持。手写笔的压感与倾斜角通过原始 <code>PointerEvent</code> 直通笔迹引擎，倒置笔尾或侧键可临时切换橡皮；纯手指或鼠标时自动按速度模拟粗细变化。</span></p></details>
+      <details><summary><span lang="en">Will cloud sync arrive later?</span><span lang="zh">后续会支持跨端云同步吗？</span></summary>
+        <p><span lang="en">Yes, v0.1.0 deliberately focuses on ink feel first. Every board and stroke already stores stable UUIDs and <code>createdAt</code> / <code>updatedAt</code> timestamps so future sync layers slot in without breaking existing files. Today you can pass lossless <code>.17board</code> files between devices anytime.</span><span lang="zh">会。v0.1.0 聚焦把书写手感打磨到位，但数据模型已预留 UUID 与 <code>createdAt</code> / <code>updatedAt</code> 时间戳。当前可通过导出/导入 <code>.17board</code> 文件在多端无损流转。</span></p></details>
+      <details><summary><span lang="en">What formats can I export?</span><span lang="zh">支持导出哪些格式？</span></summary>
+        <p><span lang="en">PNG (2x DPI, max edge clamped at 4096px to prevent OOM), lossless vector SVG, vector PDF sized to content bounds, and editable <code>.17board</code> files.</span><span lang="zh">支持 PNG（2x 高清，最长边限制 ≤4096px 防溢出）、无损矢量 SVG、自适应画幅矢量 PDF，以及可再次编辑的 <code>.17board</code> 文件。</span></p></details>
+      <details><summary><span lang="en">Where are local boards stored?</span><span lang="zh">白板数据存在本地哪里？</span></summary>
+        <p><span lang="en">Inside the app’s documents directory under <code>17board/index.json</code> and <code>17board/boards/&lt;id&gt;.json</code>. On iOS/iPadOS, Files app access is enabled so exported files are easy to manage.</span><span lang="zh">保存在应用文档目录下的 <code>17board/index.json</code> 与 <code>17board/boards/&lt;id&gt;.json</code>。iOS/iPadOS 已开启文件 App 共享，导出文件触手可及。</span></p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <a href="#top" class="brand"><img src="assets/icon.svg" alt="" width="24" height="24">17board</a>
+  <a href="https://github.com/xzqttt/17board" rel="noopener">GitHub</a>
+  <a href="privacy.html"><span lang="en">Privacy</span><span lang="zh">隐私说明</span></a>
+  <a href="manifest.json"><span lang="en">Release manifest</span><span lang="zh">版本清单</span></a>
+</footer>
+</body>
+</html>
