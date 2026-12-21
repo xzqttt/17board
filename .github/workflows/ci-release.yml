@@ -31,7 +31,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release
-      - name: Package Windows release zip
+      - name: Package Windows installer exe
         shell: pwsh
         run: |
           $pubspec = Get-Content pubspec.yaml -Raw
@@ -40,12 +40,27 @@ jobs:
           } else {
             throw "Could not parse version from pubspec.yaml"
           }
-          $zipName = "17board-v$ver-windows.zip"
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler (ISCC.exe) not found"
+          }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "dist/$zipName" -Force
-          Write-Host "Packaged dist/$zipName ($((Get-Item "dist/$zipName").Length) bytes)"
+          & $iscc "/DMyAppVersion=$ver" "/Odist" "windows/packaging/17board.iss"
+          $exePath = "dist/17board-v$ver-windows-setup.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Expected installer not created: $exePath"
+          }
+          Write-Host "Packaged $exePath ($((Get-Item $exePath).Length) bytes)"
       - uses: actions/upload-artifact@v4
         with:
           name: 17board-windows-release
-          path: dist/*.zip
+          path: dist/*.exe
           retention-days: 30

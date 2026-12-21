@@ -30,7 +30,7 @@ async function test(browser) {
     chunks: androidParts.map((part, i) => ({ path: 'test-android-part-' + i, bytes: part.length, sha256: digest(part) })),
   }
   const macosFixture = {
-    filename: '17board-test-macos.zip',
+    filename: '17board-test-macos.dmg',
     bytes: macosCombined.length,
     mib: Number((macosCombined.length / 1048576).toFixed(2)),
     sha256: digest(macosCombined),
@@ -39,7 +39,7 @@ async function test(browser) {
   }
   const windowsFixture = {
     status: 'ready',
-    filename: '17board-test-windows.zip',
+    filename: '17board-test-windows-setup.exe',
     bytes: windowsCombined.length,
     mib: Number((windowsCombined.length / 1048576).toFixed(2)),
     sha256: digest(windowsCombined),
@@ -160,10 +160,12 @@ async function test(browser) {
   assert.match(await page.textContent('#status-android'), /SHA-256 verified/)
 
   const [macosSaved] = await Promise.all([page.waitForEvent('download'), page.click('#download-macos')])
+  assert.equal(macosSaved.suggestedFilename(), macosFixture.filename)
   assert.equal(digest(readFileSync(await macosSaved.path())), macosFixture.sha256)
   assert.match(await page.textContent('#status-macos'), /SHA-256 verified/)
 
   const [windowsSaved] = await Promise.all([page.waitForEvent('download'), page.click('#download-windows')])
+  assert.equal(windowsSaved.suggestedFilename(), windowsFixture.filename)
   assert.equal(digest(readFileSync(await windowsSaved.path())), windowsFixture.sha256)
   assert.match(await page.textContent('#status-windows'), /SHA-256 verified/)
 

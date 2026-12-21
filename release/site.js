@@ -38,15 +38,15 @@ const downloadControls = {
     button: $('#download-macos'),
     progress: $('#progress-macos'),
     status: $('#status-macos'),
-    mimeType: 'application/zip',
-    fallbackName: '17board-v0.2.0-macos.zip',
+    mimeType: 'application/x-apple-diskimage',
+    fallbackName: '17board-v0.2.0-macos.dmg',
   },
   windows: {
     button: $('#download-windows'),
     progress: $('#progress-windows'),
     status: $('#status-windows'),
-    mimeType: 'application/zip',
-    fallbackName: '17board-v0.2.0-windows.zip',
+    mimeType: 'application/octet-stream',
+    fallbackName: '17board-v0.2.0-windows-setup.exe',
   },
 }
 

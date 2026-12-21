@@ -241,8 +241,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Publish 17board packages and site to TOS + GitHub Pages.")
     parser.add_argument("--site-only", action="store_true", help="Refresh static site and current manifest.json only.")
     parser.add_argument("--apk", type=Path, help="Path to Android release APK.")
-    parser.add_argument("--macos", type=Path, help="Path to macOS release ZIP.")
-    parser.add_argument("--windows", type=Path, help="Optional path to Windows release ZIP.")
+    parser.add_argument("--macos", type=Path, help="Path to macOS release package (.dmg/.pkg/.zip).")
+    parser.add_argument("--windows", type=Path, help="Optional path to Windows release package (.exe/.zip).")
     parser.add_argument("--version", dest="version", help="Release version (defaults to pubspec.yaml).")
     parser.add_argument("--vcode", type=int, help="Release version code (defaults to pubspec.yaml).")
     parser.add_argument("--commit", dest="commit", help="Client build git short SHA.")
@@ -314,22 +314,28 @@ def main() -> int:
         Path.home() / f"herdr-files/17board-v{version}-android.apk",
     ], "Android APK")
     macos_path = args.macos.expanduser().resolve() if args.macos else resolve_default_path([
+        Path.home() / f"herdr-files/17board-v{version}-macos.dmg",
+        Path.home() / f"herdr-files/17board-v{version}-macos.pkg",
         Path.home() / f"herdr-files/17board-v{version}-macos.zip",
-    ], "macOS ZIP")
+    ], "macOS package")
     windows_path: Path | None = None
     if args.windows:
         cand = args.windows.expanduser().resolve()
         if not cand.is_file():
-            raise FileNotFoundError(f"Windows ZIP not found: {cand}")
+            raise FileNotFoundError(f"Windows package not found: {cand}")
         windows_path = cand
     else:
-        default_win = Path.home() / f"herdr-files/17board-v{version}-windows.zip"
-        if default_win.is_file():
-            windows_path = default_win
+        for cand in (
+            Path.home() / f"herdr-files/17board-v{version}-windows-setup.exe",
+            Path.home() / f"herdr-files/17board-v{version}-windows.zip",
+        ):
+            if cand.is_file():
+                windows_path = cand
+                break
     if not apk_path.is_file():
         raise FileNotFoundError(f"Android APK not found: {apk_path}")
     if not macos_path.is_file():
-        raise FileNotFoundError(f"macOS ZIP not found: {macos_path}")
+        raise FileNotFoundError(f"macOS package not found: {macos_path}")
 
     try:
         rule = CORSRule(
@@ -380,13 +386,20 @@ def main() -> int:
             "chunks": chunks,
         }
 
+    macos_ext = macos_path.suffix.lower() or ".dmg"
+    macos_filename = f"17board-v{version}-macos{macos_ext}"
     android_entry = upload_platform("android", apk_path, f"17board-v{version}-android.apk")
-    macos_entry = upload_platform("macos", macos_path, f"17board-v{version}-macos.zip")
-    windows_entry = (
-        upload_platform("windows", windows_path, f"17board-v{version}-windows.zip")
-        if windows_path is not None
-        else None
-    )
+    macos_entry = upload_platform("macos", macos_path, macos_filename)
+    if windows_path is not None:
+        win_ext = windows_path.suffix.lower() or ".zip"
+        win_filename = (
+            f"17board-v{version}-windows-setup.exe"
+            if win_ext == ".exe"
+            else f"17board-v{version}-windows{win_ext}"
+        )
+        windows_entry = upload_platform("windows", windows_path, win_filename)
+    else:
+        windows_entry = None
 
     notes_zh_path = site_dir / "release-notes.txt"
     notes_en_path = site_dir / "release-notes-en.txt"
